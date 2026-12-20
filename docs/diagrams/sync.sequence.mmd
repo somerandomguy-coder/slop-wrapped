@@ -1,0 +1,29 @@
+%% One run with syncing on: how computers share exports through a private repo
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant C as This computer
+    participant R as Private sync repo
+    participant G as GitHub repos
+
+    P->>C: Run with --sync
+    C->>R: Look for slop-wrapped-sync
+    alt not there yet
+        C->>R: Create it as private
+    else it is public
+        C-->>P: Stop with an error
+    end
+    C->>R: Read the shared exclude list
+    opt lists differ
+        C->>R: Save both lists combined
+    end
+    C->>R: Get the other computers' exports
+    R-->>C: One file per computer
+    C->>C: Read local chat history
+    opt no other computer read GitHub in the last 12 hours
+        C->>G: Read repos and commits
+        G-->>C: Own commits
+    end
+    C->>R: Upload this computer's export
+    C->>C: Merge everything into facts.json
+    C-->>P: Totals

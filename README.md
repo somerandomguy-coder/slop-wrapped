@@ -48,6 +48,9 @@ Don't want to upload anything? Run `python -m slopwrapped --no-github` on the ot
   "suspicious". The cutoff was picked on one person's 19 projects, and busy team repos can be flagged wrongly.
 - **Antigravity's format is undocumented** and may change. Its older `.pb` chats are encrypted and can't be read.
 
+## How it works
+See the [diagrams](docs/diagrams/README.md): the pipeline, syncing, and how the slop verdict is decided.
+
 ## Add a meme
 The running jokes it counts ("make no mistakes", "You're absolutely right") are in `slopwrapped/memes.py`. Pull requests welcome.
 

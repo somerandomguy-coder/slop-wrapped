@@ -1,0 +1,18 @@
+%% From chat history and commits to swipeable cards
+flowchart TD
+    claude[(Claude Code logs)] --> collect
+    codex[(Codex logs)] --> collect
+    antigravity[(Antigravity chats)] --> collect
+    github[(GitHub commits)] --> collect
+    config[/Names to leave out/] -.-> collect
+    collect[Count prompts, words, memes and tokens] --> mine[(This computer's export)]
+    mine --> merge[Merge, counting each chat once]
+    others[(Other computers' exports)] -.->|if syncing| merge
+    merge --> facts[(facts.json)]
+    facts --> write[Agent writes story.json]
+    write --> check{Story passes the check?}
+    facts --> check
+    check -- no --> write
+    check -- yes --> cards[Build the cards]
+    facts --> cards
+    cards --> done([wrapped.html])

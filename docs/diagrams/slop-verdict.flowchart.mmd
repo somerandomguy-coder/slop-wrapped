@@ -1,0 +1,22 @@
+%% How a repo gets its verdict, and how its lines count towards the slop score
+flowchart TD
+    start([Repo with commits this year]) --> clean[Keep own commits, skip merges and rebased copies]
+    clean --> tagged{At least half AI-tagged?}
+    tagged -- yes --> certified[Repo: certified slop]
+    tagged -- no --> fast{"1,000+ lines per active day?"}
+    fast -- yes --> suspicious[Repo: suspicious]
+    fast -- no --> human[Repo: human]
+    certified --> each
+    suspicious --> each
+    human --> each
+    each[For each commit] --> bulk{"5,000+ lines added?"}
+    bulk -- yes --> skip[Leave out of the score]
+    bulk -- no --> own{Commit AI-tagged?}
+    own -- yes --> lc[Certified lines]
+    own -- no --> rv{Repo verdict human?}
+    rv -- yes --> lh[Human lines]
+    rv -- no --> ls[Suspicious lines]
+    lc --> score([Score = certified + suspicious share of counted lines])
+    ls --> score
+    lh --> score
+    skip --> done([Reported separately])
