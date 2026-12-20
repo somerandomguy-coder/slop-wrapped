@@ -1,0 +1,63 @@
+"""The one shape every agent adapter produces."""
+import hashlib
+from collections import Counter, defaultdict
+from datetime import datetime
+
+from . import memes
+from . import text as T
+
+
+def parse_time(v):
+    """ISO string or unix seconds/milliseconds -> local, timezone-aware datetime."""
+    if isinstance(v, (int, float)):
+        return datetime.fromtimestamp(v / 1000 if v > 1e11 else v).astimezone()
+    return datetime.fromisoformat(v.replace("Z", "+00:00")).astimezone()
+
+
+class Context:
+    def __init__(self, year, exclude=()):
+        self.year, self.exclude = year, tuple(e.lower() for e in exclude if e)
+
+    def excluded(self, path):
+        return any(e in (path or "").lower() for e in self.exclude)
+
+
+class Session:
+    """One chat. Holds counts only: raw prompt text never leaves add_prompt()."""
+
+    def __init__(self, ctx, agent, sid, cwd=None):
+        self.ctx, self.agent, self.cwd = ctx, agent, cwd
+        self.key = hashlib.sha256(f"{agent}:{sid}".encode()).hexdigest()[:16]
+        self.prompts, self.words, self.ai_words = [], {}, Counter()
+        self.memes = {"you": Counter(), "ai": Counter()}
+        self.tokens = defaultdict(lambda: [0, 0, 0])  # "month|model" -> fresh input, cached input, output
+
+    def add_prompt(self, when, text):
+        when = parse_time(when)
+        if when.year != self.ctx.year:
+            return
+        long = len(text) > T.LONG
+        ws = [] if long else T.words(text, self.ctx.exclude)
+        self.prompts.append([when.isoformat(timespec="seconds"), len(ws), None if long else T.phrase(text, self.ctx.exclude)])
+        for w, n in Counter(ws).items():
+            c = self.words.setdefault(w, [0, 0])
+            c[0] += n
+            c[1] += 1  # in how many prompts
+        if not long:
+            self.memes["you"].update(memes.count("you", T.clean(text)))
+
+    def add_ai_text(self, text):
+        self.memes["ai"].update(memes.count("ai", text))
+        self.ai_words.update(T.words(text, self.ctx.exclude))
+
+    def add_tokens(self, when, model, fresh, cached, out):
+        when = parse_time(when)
+        if when.year == self.ctx.year and (fresh or cached or out):
+            t = self.tokens[f"{when:%Y-%m}|{model or 'unknown'}"]
+            t[0] += fresh; t[1] += cached; t[2] += out
+
+    def export(self):
+        name = (self.cwd or "").replace("\\", "/").rstrip("/").split("/")[-1] or None
+        return {"key": self.key, "agent": self.agent, "project": name, "prompts": sorted(self.prompts),
+                "words": self.words, "ai_words": dict(self.ai_words), "tokens": dict(self.tokens),
+                "memes": {k: dict(v) for k, v in self.memes.items()}}

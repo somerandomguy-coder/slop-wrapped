@@ -1,0 +1,270 @@
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import unittest
+from datetime import date
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from slopwrapped import cards, github, memes, stats, story, sync, text
+from slopwrapped.agents import antigravity, claude, codex
+from slopwrapped.model import Context, Session
+
+
+def varint(n):
+    out = b""
+    while True:
+        out += bytes([n & 127 | (128 if n > 127 else 0)])
+        n >>= 7
+        if not n:
+            return out
+
+
+def pb(path, value):
+    """Encode one value at a nested protobuf field path."""
+    f = path[-1]
+    data = varint(f << 3) + varint(value) if isinstance(value, int) else varint(f << 3 | 2) + varint(len(value)) + value
+    for f in reversed(path[:-1]):
+        data = varint(f << 3 | 2) + varint(len(data)) + data
+    return data
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = tmp.name
+        self.ctx = Context(2026, ["secretproj"])
+
+    def write(self, path, rows):
+        path = os.path.join(self.home, path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(json.dumps(r) for r in rows))
+        return path
+
+
+class Text(unittest.TestCase):
+    def test_private_things_are_dropped(self):
+        t = "use key sk-abc123DEF at https://x.io/a C:\\Users\\me\\f.txt me@mail.com `rm x` <pasted_content id=\"1\">hidden</pasted_content> bro"
+        self.assertEqual(text.words(t), ["use", "key", "at", "bro"])
+        self.assertEqual(text.words("secretproj rocks", ["secretproj"]), ["rocks"])
+
+    def test_phrase(self):
+        self.assertEqual(text.phrase("Yes,  push!"), "yes, push")
+        self.assertEqual(text.phrase("tiếp tục đi"), "tiếp tục đi")
+        for t in ("call 0412345678", "see a/b.txt", "x" * 41, "secretproj go", "!!!"):
+            self.assertIsNone(text.phrase(t, ["secretproj"]), t)
+
+
+class Claude(Base):
+    def row(self, uuid, content, **kw):
+        return {"type": "user", "uuid": uuid, "sessionId": "s1", "timestamp": "2026-10-05T12:00:00Z", "cwd": "/x/app",
+                "message": {"content": content}, "origin": {"kind": "human"}, **kw}
+
+    def ai(self, uuid, mid, when="2026-10-05T12:00:00Z", model="claude-x"):
+        return {"type": "assistant", "uuid": uuid, "sessionId": "s1", "timestamp": when, "requestId": mid, "cwd": "/x/app",
+                "message": {"id": mid, "model": model, "content": [{"type": "text", "text": "certainly"}],
+                            "usage": {"input_tokens": 1, "cache_creation_input_tokens": 2, "cache_read_input_tokens": 30, "output_tokens": 4}}}
+
+    def test_only_typed_prompts_once(self):
+        self.write(".claude/projects/a/1.jsonl", [
+            self.row("1", "sure"), self.row("2", "robot", origin={"kind": "task-notification"}),
+            self.row("3", [{"type": "tool_result", "content": "x"}]), self.row("4", "meta", isMeta=True),
+            self.row("5", "old year", timestamp="2025-10-05T12:00:00Z"),
+            self.row("6", "hello", cwd="/x/SecretProj"),  # one visit must not drop the whole chat
+            self.ai("7", "m1"), self.ai("8", "m1"), self.ai("9", "m2", model="<synthetic>")])
+        self.write(".claude/projects/a/2.jsonl", [self.row("1", "sure")])  # the same message in a forked chat
+        [s], notes = claude.collect(self.ctx, self.home)
+        self.assertEqual([p[2] for p in s.prompts], ["sure"])
+        self.assertEqual(dict(s.tokens), {"2026-10|claude-x": [3, 30, 4]})
+        self.assertTrue(any("30 days" in n for n in notes))
+
+    def test_history_rescues_only_deleted_chats(self):
+        self.write(".claude/projects/a/1.jsonl", [self.row("1", "sure"), self.row("2", "hi", sessionId="s3", cwd="/secretproj")])
+        h = {"timestamp": 1780000000000, "project": "/x/app"}
+        self.write(".claude/history.jsonl", [{**h, "display": "sure", "sessionId": "s1"}, {**h, "display": "lost one", "sessionId": "s2"},
+                                             {**h, "display": "hi", "sessionId": "s3"}])
+        got, _ = claude.collect(self.ctx, self.home)
+        self.assertEqual(sorted(p[2] for s in got for p in s.prompts), ["lost one", "sure"])
+
+
+class Codex(Base):
+    def test_prompts_and_tokens(self):
+        t = "2026-09-01T12:00:00Z"
+        usage = lambda total, last: {"type": "event_msg", "timestamp": t, "payload": {"type": "token_count", "info": {
+            "total_token_usage": {"total_tokens": total}, "last_token_usage": {"input_tokens": last, "cached_input_tokens": 4, "output_tokens": 1}}}}
+        msg = lambda x: {"type": "event_msg", "timestamp": t, "payload": {"type": "item_completed", "item": {"type": "UserMessage", "content": [{"text": x}]}}}
+        raw = {"type": "response_item", "timestamp": t, "payload": {"type": "message", "role": "user", "content": [{"text": "go on"}]}}
+        meta = lambda src: {"type": "session_meta", "timestamp": t, "payload": {"cwd": "/x/app", "source": src}}
+        turn = {"type": "turn_context", "timestamp": t, "payload": {"model": "gpt-x"}}
+        self.write(".codex/sessions/a.jsonl", [meta("cli"), turn, raw, msg("# Context from my IDE setup:\nfoo\n" + codex.IDE_MARK + "\ngo on"),
+                                               usage(900, 10), usage(900, 10), usage(920, 20)])
+        self.write(".codex/sessions/b.jsonl", [meta({"subagent": "review"}), turn, msg("machine text"), usage(9, 5)])
+        (a, b), notes = codex.collect(self.ctx, self.home)
+        self.assertEqual([p[2] for p in a.prompts], ["go on"])
+        self.assertEqual(a.tokens["2026-09|gpt-x"], [22, 8, 2])  # repeated event counted once
+        self.assertEqual((b.prompts, b.tokens["2026-09|gpt-x"]), ([], [1, 4, 1]))
+
+
+class Antigravity(Base):
+    def test_db(self):
+        d = os.path.join(self.home, ".gemini", "antigravity", "conversations")
+        os.makedirs(d)
+        open(os.path.join(d, "old.pb"), "w").close()
+        db = sqlite3.connect(os.path.join(d, "c1.db"))
+        db.executescript("create table steps(idx,step_type,step_payload);create table gen_metadata(idx,data);create table trajectory_metadata_blob(id,data);")
+        when = 1786000000  # August 2026
+        time = pb(antigravity.P_TIME, when)
+        db.execute("insert into trajectory_metadata_blob values('main',?)", (pb(antigravity.M_FOLDER, b"file:///c:/x/app"),))
+        db.executemany("insert into steps values(?,?,?)", [(0, 14, time + pb((19, 2), b"keep going")), (1, 14, time + pb((19, 3, 1), b"chunk")),
+                                                           (2, 14, time), (3, 15, time + pb((19, 2), b"not mine"))])
+        gen = pb((1, 4, 2), 5) + pb((1, 4, 3), 7) + pb((1, 4, 5), 300) + pb((1, 19), b"gemini-x")
+        db.execute("insert into gen_metadata values(0,?)", (gen,))
+        db.commit(); db.close()
+        [s], notes = antigravity.collect(self.ctx, self.home)
+        self.assertEqual([p[2] for p in s.prompts], ["keep going", "chunk"])
+        self.assertEqual(s.tokens["2026-08|gemini-x"], [5, 300, 7])
+        self.assertEqual(s.export()["project"], "app")
+        self.assertIn("1 older", notes[0])
+
+
+class GitHub(unittest.TestCase):
+    def test_own_commits(self):
+        c = lambda msg, who="Me", parents=1, a=10: {"message": msg, "additions": a, "deletions": 0, "committedDate": "2026-09-01T12:00:00Z",
+                                                    "parents": {"totalCount": parents}, "author": {"user": {"login": who}}}
+        got = github.own_commits([c("a"), c("a"), c("m", parents=2), c("b", who="friend"), c("c\n\nCo-Authored-By: Claude <x>"),
+                                  {**c("d"), "author": {"user": None}}], "me")
+        self.assertEqual(sorted(x[3] for x in got), [False, True])
+
+    def test_excluded_and_empty_repos(self):
+        repo = lambda n, empty=False: {"name": n, "nameWithOwner": "me/" + n, "isPrivate": False, "isEmpty": empty, "createdAt": "2026-01-02T00:00:00Z",
+                                       "pushedAt": "2026-02-02T00:00:00Z", "primaryLanguage": None}
+        end = {"hasNextPage": False, "endCursor": None}
+
+        def gql(q, **kw):
+            if q == github.REPOS:
+                return {"viewer": {"login": "me", "repositories": {"pageInfo": end, "nodes": [repo("ok"), repo("SecretProj"), repo("e", True)]}}}
+            return {"repository": {"defaultBranchRef": {"target": {"history": {"pageInfo": end, "nodes": []}}}}}
+        got, notes = github.collect(Context(2026, ["secretproj"]), gql)
+        self.assertEqual([r["name"] for r in got["repos"]], ["ok"])
+        self.assertNotIn("secret", str(notes).lower())
+
+
+class Stats(unittest.TestCase):
+    def export(self, machine, sessions, gh=None, generated="1"):
+        return {"year": 2026, "machine": machine, "generated": generated, "sessions": sessions, "github": gh, "notes": []}
+
+    def session(self, sid, texts, when="2026-03-02T02:30:00"):
+        s = Session(Context(2026), "Codex", sid, "/x/hidden")
+        for t in texts:
+            s.add_prompt(when, t)
+        s.add_tokens(when, "m", 1, 2, 3)
+        s.add_ai_text("the file is done and the test is done")
+        return json.loads(json.dumps(s.export()))
+
+    def repo(self, name, commits, private=False):
+        return {"name": name, "private": private, "created": "2026-03-01T00:00:00+00:00", "pushed": "2026-03-05T00:00:00+00:00", "language": "Go",
+                "commits": commits}
+
+    def build(self):
+        day = "2026-03-0%dT12:00:00+00:00"
+        gh = {"login": "me", "repos": [self.repo("hand", [[day % 2, 100, 0, False]]), self.repo("fast", [[day % 2, 3000, 0, False], [day % 3, 90000, 0, False]]),
+                                       self.repo("hidden", [["2026-02-01T12:00:00+00:00", 900, 0, True]], True)]}
+        a, b = self.session("1", ["bro the file"] * 2), self.session("1", ["bro the file"] * 3)
+        return stats.build([self.export("a", [a, self.session("2", ["sure"])], gh), self.export("b", [b])], today=date(2026, 6, 15))
+
+    def test_merge_and_totals(self):
+        f = self.build()
+        self.assertEqual((f["totals"]["prompts"], f["computers"], f["totals"]["tokens"]["total"]), (4, 2, 12))
+        self.assertEqual(f["rhythm"]["night_percent"], 100)
+        self.assertEqual(len(f["months"]), 6)
+        self.assertTrue(f["months"]["2026-02"]["evidence_destroyed"])
+        self.assertEqual(f["vocabulary"]["signature_words"][0]["word"] if f["vocabulary"]["signature_words"] else "bro", "bro")
+
+    def test_slop(self):
+        f = self.build()
+        self.assertEqual({r["name"]: r["verdict"] for r in f["repos"]}, {"hand": "human", "fast": "suspicious", None: "certified slop"})
+        self.assertEqual(f["slop"]["lines"], {"certified slop": 900, "suspicious": 3000, "human": 100, "bulk_left_out": 90000})
+        self.assertNotIn("hidden", json.dumps(f))  # private repo and folder names never reach the facts
+
+    def test_streak(self):
+        self.assertEqual(stats.streak({date(2026, 1, 1), date(2026, 1, 2), date(2026, 1, 5)})["days"], 2)
+        self.assertEqual(stats.streak(set())["days"], 0)
+
+    def test_empty(self):
+        self.assertEqual(stats.build([self.export("a", [])], today=date(2026, 6, 1))["totals"]["prompts"], 0)
+
+    def test_story_check(self):
+        f = self.build()
+        good = {"archetype": {"name": "The Sure Guy"}, "months": {m: {"title": "Quiet", "line": "4 prompts"} for m in f["months"]}}
+        self.assertEqual(story.check(good, f), [])
+        good["roast"] = "You wrote 777 prompts about Secretproj"
+        self.assertEqual(len(story.check(good, f, ["secretproj"])), 2)
+        del good["months"]["2026-01"]
+        self.assertIn("2026-01 has no title", story.check(good, f))
+
+
+class Memes(unittest.TestCase):
+    def test_count(self):
+        self.assertEqual(memes.count("you", "Build it, make no mistakes. keep going"), {"make no mistakes": 1, "continue / keep going": 1})
+        self.assertEqual(memes.count("ai", "You\u2019re absolutely right! Production-ready."), {"You're absolutely right": 1, "production-ready": 1})
+        self.assertEqual(memes.count("you", "open the browser, it is not in the notes"), {})
+        self.assertEqual(memes.count("you", "it still doesn't work"), {"still not working": 1})
+
+
+class FakeGitHub:
+    """Enough of `gh` for sync: one account, one repo."""
+    def __init__(self, private=True):
+        self.files, self.made, self.private = {}, False, private
+
+    def __call__(self, args, data=None):
+        if args[:2] == ["api", "user"]:
+            return b"me\n"
+        if args[:2] == ["repo", "create"]:
+            assert "--private" in args
+            self.made = True
+            return b""
+        if "PUT" in args:
+            body, name = json.loads(data), args[3].split("/contents/")[1]
+            if name in self.files and "sha" not in body:
+                raise RuntimeError("409")
+            self.files[name] = __import__("base64").b64decode(body["content"])
+            return b"{}"
+        if args[1].endswith("/contents"):
+            return json.dumps([{"name": n, "sha": "x"} for n in self.files]).encode()
+        if "/contents/" in args[1]:
+            return self.files[args[1].split("/contents/")[1]]
+        if not self.made:
+            raise RuntimeError("HTTP 404")
+        return json.dumps({"private": self.private}).encode()
+
+
+class Sync(Base):
+    def test_two_computers(self):
+        gh = FakeGitHub()
+        a = sync.Sync(gh); a.open()
+        self.assertEqual(a.excludes(["Client"]), ["client"])
+        a.write("export-a-2026.json", b"1")
+        b = sync.Sync(gh); b.open()
+        self.assertEqual(b.excludes([]), ["client"])  # the new computer learns what to leave out
+        self.assertEqual([os.path.basename(p) for p in b.pull(self.home, 2026, "export-b-2026.json")], ["export-a-2026.json"])
+        self.assertEqual(b.pull(self.home, 2025, ""), [])
+        b.write("export-a-2026.json", b"2")
+        self.assertEqual(gh.files["export-a-2026.json"], b"2")
+
+    def test_refuses_public_repo(self):
+        with self.assertRaises(RuntimeError):
+            sync.Sync(FakeGitHub(private=False)).open()
+
+
+class Cards(unittest.TestCase):
+    def test_data_cannot_break_out_of_the_page(self):
+        html = cards.render({"year": 2026, "x": "</script><b>"}, {})
+        self.assertNotIn("</script><b>", html)
+        self.assertNotIn("__DATA__", html)
+
+
+if __name__ == "__main__":
+    unittest.main()

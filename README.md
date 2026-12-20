@@ -1,0 +1,56 @@
+# Slop Wrapped
+
+A year in review for people who code with AI agents. It reads the chat history already on your computer and your GitHub
+commits, counts things, and lets your own agent name your months and roast you.
+
+**Reads:** Claude Code, Codex, Antigravity, GitHub. **Needs:** Python 3.9+ and the `gh` command, logged in.
+Codex's compressed logs also need Python 3.14, `pip install zstandard`, or the `zstd` command.
+
+## Run it
+Paste this to your agent, on any computer:
+
+> Clone https://github.com/somerandomguy-coder/slop-wrapped and make my wrapped.
+
+Or by hand:
+
+```
+python -m slopwrapped             # reads this computer and GitHub -> out/facts.json
+python -m slopwrapped check       # checks the story your agent wrote (out/story.json)
+python -m slopwrapped cards       # makes the swipeable cards -> out/wrapped.html
+```
+
+Open `out/wrapped.html`, tap through, and use "Save image" to get a 1080 x 1920 picture of any card.
+
+## More than one computer
+Paste the same sentence on each one and say yes when your agent asks about syncing. That runs
+`python -m slopwrapped --sync`, which keeps each computer's export in a **private** repo called `slop-wrapped-sync` in your
+own GitHub account and merges them all. There is no extra account and nothing to copy. A chat found on two computers counts
+once, and your exclude list is shared. To stop, delete that repo and remove `"sync"` from `config.json`.
+
+Don't want to upload anything? Run `python -m slopwrapped --no-github` on the other computer, copy its
+`out/export-*.json` into this `out/` folder, then run `python -m slopwrapped facts`.
+
+**Leave something out completely:** copy `config.example.json` to `config.json` and list repo or folder names.
+
+## Privacy
+- Everything stays on your computer unless you turn on syncing. The only network calls are to GitHub, through `gh`.
+- History is opened read-only. Prompts are never saved: exports keep word counts, times, folder names and short prompts of
+  up to 40 characters made only of letters. Still, treat exports as private.
+- `facts.json` hides the names of private repos and of folders that aren't one of your public repos. Read it before sharing:
+  words and short prompts come from your real chats.
+- If your agent writes the story, it reads `facts.json`, so that file goes to your agent's provider.
+
+## How honest are the numbers?
+- **Missing months:** Claude Code deletes chats after 30 days by default. A month with commits but no chats is marked
+  `evidence_destroyed`. To keep more from now on, set `cleanupPeriodDays` in `~/.claude/settings.json`.
+- **Tokens** are mostly cached context being read again, so cached tokens are listed separately.
+- **The slop score is a guess.** AI co-author tags are "certified"; untagged repos growing 1,000+ lines per active day are
+  "suspicious". The cutoff was picked on one person's 19 projects, and busy team repos can be flagged wrongly.
+- **Antigravity's format is undocumented** and may change. Its older `.pb` chats are encrypted and can't be read.
+
+## Add a meme
+The running jokes it counts ("make no mistakes", "You're absolutely right") are in `slopwrapped/memes.py`. Pull requests welcome.
+
+## Add another agent
+Copy a file in `slopwrapped/agents/`, return `Session` objects, add it to `ALL`, and add a test.
+Run the tests with `python -m unittest discover -s tests`.
