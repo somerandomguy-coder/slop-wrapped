@@ -8,7 +8,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from slopwrapped import cards, github, memes, stats, story, sync, text
-from slopwrapped.agents import antigravity, claude, codex
+from slopwrapped.agents import antigravity, claude, codex, cursor, grok
 from slopwrapped.model import Context, Session
 
 
@@ -128,6 +128,48 @@ class Antigravity(Base):
         self.assertEqual(s.tokens["2026-08|gemini-x"], [5, 300, 7])
         self.assertEqual(s.export()["project"], "app")
         self.assertIn("1 older", notes[0])
+
+
+class Cursor(Base):
+    def test_db(self):
+        d = os.path.join(self.home, "AppData", "Roaming", "Cursor", "User", "globalStorage")
+        os.makedirs(d)
+        db = sqlite3.connect(os.path.join(d, "state.vscdb"))
+        db.executescript("create table cursorDiskKV(key text unique, value blob);create table composerHeaders(composerId,isSubagent,value);")
+        where = json.dumps({"workspaceIdentifier": {"uri": {"fsPath": "c:\\x\\app"}}})
+        db.executemany("insert into composerHeaders values(?,?,?)", [("a", 0, where), ("b", 1, where)])
+        say = lambda kind, t, **k: json.dumps({"type": kind, "text": t, "createdAt": "2026-12-03T14:04:00.000Z", **k})
+        db.executemany("insert into cursorDiskKV values(?,?)", [
+            ("composerData:a", "{}"), ("composerData:b", "{}"), ("composerData:old", json.dumps({"createdAt": 1786000000000})),
+            ("bubbleId:a:1", say(1, "keep going", modelInfo={"modelName": "m"})), ("bubbleId:a:2", say(1, "<system_notification>\ndone")),
+            ("bubbleId:a:3", say(2, "You're right", tokenCount={"inputTokens": 5, "outputTokens": 7})), ("bubbleId:a:4", None),
+            ("bubbleId:b:1", say(1, "from the parent agent")), ("bubbleId:old:1", json.dumps({"type": 1, "text": "older chat"}))])
+        db.commit(); db.close()
+        sessions, notes = cursor.collect(self.ctx, self.home)
+        got = {s.export()["project"]: s for s in sessions if s.prompts}
+        self.assertEqual([p[2] for p in got["app"].prompts], ["keep going"])
+        self.assertEqual([p[2] for p in got[None].prompts], ["older chat"])
+        self.assertEqual(got["app"].tokens["2026-12|m"], [5, 0, 7])
+        self.assertEqual(got["app"].memes["ai"]["You're right"], 1)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("1 Cursor chats were sub-agents", notes[0])
+
+
+class Grok(Base):
+    def test_scripts_count_tokens_but_not_prompts(self):
+        row = lambda sid, t, bash=False: {"timestamp": "2026-12-12T16:28:29.923337300Z", "session_id": sid, "prompt": t, "is_bash": bash}
+        self.write(".grok/sessions/C%3A%5Cx%5Capp/prompt_history.jsonl", [row("me", "ship it"), row("me", "ls", True), row("robot", "fix this")])
+        use = {"inputTokens": 100, "cachedReadTokens": 80, "outputTokens": 9, "reasoningTokens": 4}
+        for sid in ("me", "robot"):
+            d = f".grok/agent-host/sessions/{sid}/"
+            self.write(d + "meta.json", [{"workspacePaths": ["C:\\x\\app"]}])
+            self.write(d + "usage.json", [{"turns": [{"endedAt": "2026-12-12T16:45:33.626590200+00:00", "modelUsage": {"grok-x": use}}]}])
+        self.write(".grok/agent-host/sessions/robot/grok-headless", [])
+        sessions, notes = grok.collect(self.ctx, self.home)
+        self.assertEqual([[p[2] for p in s.prompts] for s in sessions], [["ship it"], []])
+        self.assertEqual([s.tokens["2026-12|grok-x"] for s in sessions], [[20, 80, 9]] * 2)
+        self.assertEqual({s.export()["project"] for s in sessions}, {"app"})
+        self.assertIn("1 Grok Build sessions", notes[0])
 
 
 class GitHub(unittest.TestCase):

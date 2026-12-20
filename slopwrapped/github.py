@@ -7,7 +7,7 @@ from datetime import datetime
 from .model import parse_time
 from .sync import REPO as SYNC_REPO
 
-AI_TAG = re.compile(r"co-authored-by:.*(claude|codex|cursor|copilot|gemini|antigravity)|generated with .*claude code", re.I)
+AI_TAG = re.compile(r"co-authored-by:.*(claude|codex|cursor|copilot|gemini|antigravity|grok)|generated with .*claude code", re.I)
 MAX_PAGES = 20
 REPOS = """query($c:String){viewer{login repositories(first:100,after:$c,ownerAffiliations:OWNER,isFork:false){
 pageInfo{hasNextPage endCursor} nodes{name nameWithOwner isPrivate isEmpty createdAt pushedAt primaryLanguage{name}}}}}"""

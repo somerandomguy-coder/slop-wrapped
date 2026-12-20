@@ -23,7 +23,7 @@
         "slopwrapped/cards.*",
         "video/**"
       ],
-      "sources_hash": "sha256:a6a45897a9cbce9b"
+      "sources_hash": "sha256:739ca2cd613c2933"
     },
     {
       "id": "sync",
@@ -47,7 +47,7 @@
         "slopwrapped/stats.py",
         "slopwrapped/github.py"
       ],
-      "sources_hash": "sha256:74e773c18bef81c3"
+      "sources_hash": "sha256:8e2b07bbdec9ae46"
     }
   ]
 }

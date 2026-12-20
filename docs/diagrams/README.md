@@ -14,6 +14,8 @@ flowchart TD
     claude[(Claude Code logs)] --> collect
     codex[(Codex logs)] --> collect
     antigravity[(Antigravity chats)] --> collect
+    cursor[(Cursor chats)] --> collect
+    grok[(Grok Build logs)] --> collect
     github[(GitHub commits)] --> collect
     config[/Names to leave out/] -.-> collect
     collect[Count prompts, words, memes and tokens] --> mine[(This computer's export)]

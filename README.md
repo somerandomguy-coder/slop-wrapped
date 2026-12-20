@@ -3,7 +3,7 @@
 A year in review for people who code with AI agents. It reads the chat history already on your computer and your GitHub
 commits, counts things, and lets your own agent name your months and roast you.
 
-**Reads:** Claude Code, Codex, Antigravity, GitHub. **Needs:** Python 3.9+ and the `gh` command, logged in.
+**Reads:** Claude Code, Codex, Antigravity, Cursor, Grok Build, GitHub. **Needs:** Python 3.9+ and the `gh` command, logged in.
 Codex's compressed logs also need Python 3.14, `pip install zstandard`, or the `zstd` command.
 
 ## Run it
@@ -50,7 +50,9 @@ Don't want to upload anything? Run `python -m slopwrapped --no-github` on the ot
 - **Tokens** are mostly cached context being read again, so cached tokens are listed separately.
 - **The slop score is a guess.** AI co-author tags are "certified"; untagged repos growing 1,000+ lines per active day are
   "suspicious". The cutoff was picked on one person's 19 projects, and busy team repos can be flagged wrongly.
-- **Antigravity's format is undocumented** and may change. Its older `.pb` chats are encrypted and can't be read.
+- **Cursor** (now Grok Build Desktop) doesn't save token counts in recent versions, so its tokens are missing.
+- **Prompts sent by scripts or sub-agents** aren't counted as yours in Codex, Cursor or Grok Build.
+- **Antigravity's format is undocumented** and may change, and so are Cursor's and Grok Build's. Antigravity's older `.pb` chats are encrypted and can't be read.
 
 ## How it works
 See the [diagrams](docs/diagrams/README.md): the pipeline, syncing, and how the slop verdict is decided.
