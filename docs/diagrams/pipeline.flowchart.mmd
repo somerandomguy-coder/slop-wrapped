@@ -15,4 +15,8 @@ flowchart TD
     check -- no --> write
     check -- yes --> cards[Build the cards]
     facts --> cards
-    cards --> done([wrapped.html])
+    cards --> page[(wrapped.html)]
+    page --> want{Want a video?}
+    want -- yes --> film[Draw each frame in Chrome or Edge]
+    film --> video([wrapped.mp4])
+    want -- no --> done([Swipe the cards or save images])

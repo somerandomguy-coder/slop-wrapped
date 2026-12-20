@@ -21,6 +21,10 @@ python -m slopwrapped cards       # makes the swipeable cards -> out/wrapped.htm
 
 Open `out/wrapped.html`, tap through, and use "Save image" to get a 1080 x 1920 picture of any card.
 
+**Want a video?** `uv run video/make.py` turns the cards into a 47-second vertical film, `out/wrapped.mp4`. It needs
+[uv](https://docs.astral.sh/uv/) and Chrome or Edge, and takes about two minutes. There is no sound: add a song in the app
+you post it with.
+
 ## More than one computer
 Paste the same sentence on each one and say yes when your agent asks about syncing. That runs
 `python -m slopwrapped --sync`, which keeps each computer's export in a **private** repo called `slop-wrapped-sync` in your

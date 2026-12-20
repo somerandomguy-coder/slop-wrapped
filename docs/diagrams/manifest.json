@@ -20,9 +20,10 @@
         "slopwrapped/text.py",
         "slopwrapped/memes.py",
         "slopwrapped/story.py",
-        "slopwrapped/cards.*"
+        "slopwrapped/cards.*",
+        "video/**"
       ],
-      "sources_hash": "sha256:922a388b4601cd47"
+      "sources_hash": "sha256:a6a45897a9cbce9b"
     },
     {
       "id": "sync",

@@ -23,6 +23,7 @@ When someone asks for their wrapped:
 
 6. Run `python -m slopwrapped check` until it prints `ok`, then `python -m slopwrapped cards`.
 7. Open `out/wrapped.html` for them. Show them the month titles and archetype and ask what to change. Their own words beat yours.
+8. Offer a video to share: `uv run video/make.py` makes `out/wrapped.mp4`. Run it only after they are happy with the story.
 
 Rules for the story:
 - Every number must be in `facts.json`. Never estimate, add up or round your own.
