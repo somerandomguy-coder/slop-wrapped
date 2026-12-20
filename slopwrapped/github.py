@@ -5,6 +5,7 @@ import subprocess
 from datetime import datetime
 
 from .model import parse_time
+from .sync import REPO as SYNC_REPO
 
 AI_TAG = re.compile(r"co-authored-by:.*(claude|codex|cursor|copilot|gemini|antigravity)|generated with .*claude code", re.I)
 MAX_PAGES = 20
@@ -53,6 +54,8 @@ def collect(ctx, gql=_gql):
     start = datetime(ctx.year, 1, 1).astimezone().isoformat()
     end = datetime(ctx.year + 1, 1, 1).astimezone().isoformat()
     for r in repos:
+        if r["name"] == SYNC_REPO:  # our own storage is not one of their projects
+            continue
         if ctx.excluded(r["nameWithOwner"]):
             dropped += 1
             continue

@@ -145,7 +145,7 @@ class GitHub(unittest.TestCase):
 
         def gql(q, **kw):
             if q == github.REPOS:
-                return {"viewer": {"login": "me", "repositories": {"pageInfo": end, "nodes": [repo("ok"), repo("SecretProj"), repo("e", True)]}}}
+                return {"viewer": {"login": "me", "repositories": {"pageInfo": end, "nodes": [repo("ok"), repo("SecretProj"), repo(sync.REPO), repo("e", True)]}}}
             return {"repository": {"defaultBranchRef": {"target": {"history": {"pageInfo": end, "nodes": []}}}}}
         got, notes = github.collect(Context(2026, ["secretproj"]), gql)
         self.assertEqual([r["name"] for r in got["repos"]], ["ok"])
