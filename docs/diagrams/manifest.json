@@ -21,9 +21,10 @@
         "slopwrapped/memes.py",
         "slopwrapped/story.py",
         "slopwrapped/cards.*",
-        "video/**"
+        "video/**",
+        "slopwrapped/web.py"
       ],
-      "sources_hash": "sha256:739ca2cd613c2933"
+      "sources_hash": "sha256:8634a89b6ae30ba0"
     },
     {
       "id": "sync",
@@ -35,7 +36,7 @@
         "slopwrapped/sync.py",
         "slopwrapped/__main__.py"
       ],
-      "sources_hash": "sha256:67ddb570c7f91c78"
+      "sources_hash": "sha256:e1fe7b1b465ad09c"
     },
     {
       "id": "slop-verdict",
@@ -47,7 +48,7 @@
         "slopwrapped/stats.py",
         "slopwrapped/github.py"
       ],
-      "sources_hash": "sha256:8e2b07bbdec9ae46"
+      "sources_hash": "sha256:95519a00671c197d"
     }
   ]
 }

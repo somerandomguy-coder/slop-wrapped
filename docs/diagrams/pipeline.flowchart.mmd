@@ -7,6 +7,9 @@ flowchart TD
     grok[(Grok Build logs)] --> collect
     github[(GitHub commits)] --> collect
     config[/Names to leave out/] -.-> collect
+    websites[(ChatGPT, Gemini and Claude exports)] -.->|web command| safe[Keep counts and everyday words, drop topics and timers]
+    safe -.-> merge
+    config -.-> safe
     collect[Count prompts, words, memes and tokens] --> mine[(This computer's export)]
     mine --> merge[Merge, counting each chat once]
     others[(Other computers' exports)] -.->|if syncing| merge

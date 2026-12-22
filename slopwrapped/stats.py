@@ -84,7 +84,10 @@ def repo_facts(r, year):
 
 
 def build(exports, today=None):
+    """`exports` may include one with a "web" part: chats from the ChatGPT, Gemini and Claude websites."""
     year = exports[0]["year"]
+    web = next((e["web"] for e in exports if e.get("web")), None)
+    web_names = set(web["sites"]) if web else set()
     if any(e["year"] != year for e in exports):
         raise SystemExit("These exports are for different years.")
     today = today or date.today()
@@ -97,7 +100,7 @@ def build(exports, today=None):
     prompts.sort(key=lambda p: p[0].timestamp())
     commits = [(datetime.fromisoformat(c[0]), c, r) for r in repos for c in r["commits"]]
     months = [f"{year}-{m:02}" for m in range(1, 13) if date(year, m, 1) <= today]
-    month = {k: {"prompts": {}, "commits": 0, "lines_added": 0, "repos_created": [], "languages": {}, "night_prompts": 0}
+    month = {k: {"prompts": {}, "commits": 0, "lines_added": 0, "repos_created": [], "languages": {}, "night_prompts": 0, "web_prompts": 0}
              for k in months}
     get = lambda t: month.get(f"{t:%Y-%m}")
 
@@ -110,6 +113,7 @@ def build(exports, today=None):
             p = get(t)["prompts"]
             p[s["agent"]] = p.get(s["agent"], 0) + 1
             get(t)["night_prompts"] += t.hour in NIGHT
+            get(t)["web_prompts"] += s["agent"] in web_names
     models = defaultdict(lambda: [0, 0, 0])
     for s in sessions:
         if s["prompts"]:
@@ -144,6 +148,7 @@ def build(exports, today=None):
     for m in month.values():
         m["evidence_destroyed"] = not m["prompts"] and m["commits"] > 0
         m["repos_created_count"] = len(m["repos_created"])
+        m["prompts_total"] = sum(m["prompts"].values())
         m["languages"] = dict(Counter(m["languages"]).most_common(3))
 
     hours = Counter(t.hour for t, *_ in prompts)
@@ -168,7 +173,7 @@ def build(exports, today=None):
     counted = lines["certified slop"] + lines["suspicious"] + lines["human"]
     verdicts = Counter(f["verdict"] for _, f in facts if f["commits"])
     result = {
-        "year": year, "computers": len({e["machine"] for e in exports}),
+        "year": year, "computers": len({e["machine"] for e in exports if not e.get("web")}),
         "totals": {"prompts": len(prompts), "chats": sum(a["chats"] for a in agents.values()), "commits": len(commits),
                    "repos_created": len(created), "repos_worked_on": sum(f["commits"] > 0 for _, f in facts),
                    "tokens": name_tokens(all_tokens),
@@ -203,4 +208,8 @@ def build(exports, today=None):
         "notes": sorted({n for e in exports for n in e["notes"]}),
     }
     result["graveyard_count"] = len(result["graveyard"])
+    if web:
+        n = sum(agents[a]["prompts"] for a in agents if a in web_names)
+        result["web"] = {"sites": [a for a in result["agents"] if a in web_names], "prompts": n, "coding_prompts": len(prompts) - n,
+                         "prompts_by_year": web["by_year"], "questions_asked_on_two_sites": web["asked_twice"]}
     return result

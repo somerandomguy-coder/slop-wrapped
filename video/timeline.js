@@ -1,6 +1,6 @@
 // Turns the cards into a film. __film.frame(t) draws the exact picture for second t, so every export is identical.
 window.__film=(()=>{
-const SCENES=[['cover',3.2],['guess',5.4],['tokens',3.8],['agents',4.4],['night',4.4],['manners',4.2],['memes',4.6],['slop',4.4],['eras',4.8],['trade',4.2],['outro',3.6]];
+const SCENES=[['cover',3.2],['guess',5.4],['tokens',3.8],['agents',4.4],['sides',4.6],['breakup',4.8],['night',4.4],['manners',4.2],['memes',4.6],['slop',4.4],['eras',4.8],['trade',4.2],['outro',3.6]];
 const LINK='github.com/somerandomguy-coder/slop-wrapped';
 const deck=window.__deck,stage=document.getElementById('stage'),root=document.getElementById('deck');
 const scenes=SCENES.filter(([id])=>id==='outro'||deck.ids.includes(id));
@@ -22,7 +22,7 @@ const enter=i=>{cur=i;const id=scenes[i][0];
  [...card.children].forEach(add);
  card.querySelectorAll('.row').forEach(r=>{const x=items.indexOf(r.parentElement);if(x>=0)items.splice(x,1,...r.parentElement.children)});
  bars=[...card.querySelectorAll('.hours i')];slops=[...card.querySelectorAll('.slop')];eyes=[...card.querySelectorAll('.slop g circle')];
- nums=[...card.querySelectorAll('.big,dd')].filter(e=>!e.children.length&&/\d/.test(e.textContent)).map(e=>{const m=e.textContent.match(/^([\d,.]+)(.*)$/);return m&&{e,v:+m[1].replace(/,/g,''),d:(m[1].split('.')[1]||'').length,s:m[2]}}).filter(Boolean)};
+ nums=[...card.querySelectorAll('.big,dd,.vs b')].filter(e=>!e.children.length&&/\d/.test(e.textContent)).map(e=>{const m=e.textContent.match(/^([\d,.]+)(.*)$/);return m&&{e,v:+m[1].replace(/,/g,''),d:(m[1].split('.')[1]||'').length,s:m[2]}}).filter(Boolean)};
 const frame=t=>{t=Math.min(t,total-1e-6);let i=starts.findLastIndex(s=>t>=s);if(i!==cur)enter(i);
  const u=t-starts[i]+(i?0:1.4),  // the first frame is the thumbnail in most chat apps, so it starts finished
   d=scenes[i][1],id=scenes[i][0],step=Math.min(.16,1.5/Math.max(1,items.length));

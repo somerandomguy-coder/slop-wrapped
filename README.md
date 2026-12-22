@@ -25,6 +25,18 @@ Open `out/wrapped.html`, tap through, and use "Save image" to get a 1080 x 1920 
 [uv](https://docs.astral.sh/uv/) and Chrome or Edge, and takes about two minutes. There is no sound: add a song in the app
 you post it with.
 
+## ChatGPT, Gemini and Claude websites
+Ask each site for your data and put the zips in one folder. Don't unzip them:
+- **ChatGPT:** Settings > Data controls > Export data.
+- **Gemini:** [Google Takeout](https://takeout.google.com) > My Activity > only Gemini Apps, as HTML, with your account in English.
+- **Claude:** Settings > Privacy > Export data. The file you get holds download links: open each within 24 hours and keep those zips.
+
+```
+python -m slopwrapped web --exports FOLDER     # -> out/web (websites only) and out/all (websites and coding agents)
+```
+
+Then use `--out out/web` or `--out out/all` with `check`, `cards` and `video/make.py`. Keep the folder outside this repo.
+
 ## More than one computer
 Paste the same sentence on each one and say yes when your agent asks about syncing. That runs
 `python -m slopwrapped --sync`, which keeps each computer's export in a **private** repo called `slop-wrapped-sync` in your
@@ -40,6 +52,8 @@ Don't want to upload anything? Run `python -m slopwrapped --no-github` on the ot
 - Everything stays on your computer unless you turn on syncing. The only network calls are to GitHub, through `gh`.
 - History is opened read-only. Prompts are never saved: exports keep word counts, times, folder names and short prompts of
   up to 40 characters made only of letters. Still, treat exports as private.
+- Web chats are more personal, so less is kept: counts, times, running jokes and a fixed list of everyday words like "maybe".
+  Topics, titles and all other words are dropped, chats that mention an excluded name are skipped, and nothing is synced.
 - `facts.json` hides the names of private repos and of folders that aren't one of your public repos. Read it before sharing:
   words and short prompts come from your real chats.
 - If your agent writes the story, it reads `facts.json`, so that file goes to your agent's provider.
@@ -52,6 +66,8 @@ Don't want to upload anything? Run `python -m slopwrapped --no-github` on the ot
   "suspicious". The cutoff was picked on one person's 19 projects, and busy team repos can be flagged wrongly.
 - **Cursor** (now Grok Build Desktop) doesn't save token counts in recent versions, so its tokens are missing.
 - **Prompts sent by scripts or sub-agents** aren't counted as yours in Codex, Cursor or Grok Build.
+- **Web prompts sent by a timer** (the same prompt at the same time on 5+ days) are left out. The Claude website reader has
+  only been tested with made-up data.
 - **Antigravity's format is undocumented** and may change, and so are Cursor's and Grok Build's. Antigravity's older `.pb` chats are encrypted and can't be read.
 
 ## How it works

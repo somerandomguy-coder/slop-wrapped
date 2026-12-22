@@ -4,10 +4,11 @@ import sqlite3
 import sys
 import tempfile
 import unittest
-from datetime import date
+import zipfile
+from datetime import date, datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from slopwrapped import cards, github, memes, stats, story, sync, text
+from slopwrapped import cards, github, memes, stats, story, sync, text, web
 from slopwrapped.agents import antigravity, claude, codex, cursor, grok
 from slopwrapped.model import Context, Session
 
@@ -170,6 +171,51 @@ class Grok(Base):
         self.assertEqual([s.tokens["2026-12|grok-x"] for s in sessions], [[20, 80, 9]] * 2)
         self.assertEqual({s.export()["project"] for s in sessions}, {"app"})
         self.assertIn("1 Grok Build sessions", notes[0])
+
+
+class Web(Base):
+    def zip(self, name, files):
+        with zipfile.ZipFile(os.path.join(self.home, name), "w") as z:
+            for k, v in files.items():
+                z.writestr(k, v if isinstance(v, str) else json.dumps(v))
+
+    def test_three_sites(self):
+        node = lambda role, t, at, **meta: {"message": {"author": {"role": role}, "create_time": at, "metadata": meta,
+                                                        "content": {"content_type": "text", "parts": [t]}}}
+        at = 1786000000  # 6 August 2026, 07:06 UTC
+        same = "why does my cat stare at the wall"
+        self.zip("chatgpt.zip", {"conversations-000.json": [
+            {"id": "a", "create_time": at, "mapping": {"0": {"message": None}, "1": node("user", same, at), "2": node("assistant", "Great question!", at),
+                                                       "3": node("user", "hidden", at, is_visually_hidden_from_conversation=True),
+                                                       "4": node("user", "old one", at - 366 * 86400)}},
+            {"id": "b", "create_time": at, "mapping": {"1": node("user", "notes for Secret-Proj", at), "2": node("user", "more", at)}}]})
+        cell = lambda t, when, chat: ('<div class="outer-cell x"><div class="content-cell mdl-typography--body-1">Prompted ' + t + "<br>" + when
+                                      + "<br><p>You&#39;re absolutely right</p></div>https://gemini.google.com/app/" + chat + "</div>")
+        page = "".join([cell(same + "?", "Aug 6, 2026, 6:30:00\u202fPM AEDT", "aa"), cell("Start research", "Aug 6, 2026, 6:31:00 PM AEDT", "aa"),
+                        cell("idk please help Westrac", "Aug 6, 2026, 6:32:00 PM GMT+11", "aa"), cell("x", "Aug 6, 2026, 6:32:00 PM ???", "aa")]
+                       + [cell("send me the daily homework", f"Sep {d}, 2026, 10:0{d}:00 PM AEST", "bb") for d in range(1, 8)])
+        self.zip("takeout.zip", {"Takeout/My Activity/Gemini Apps/MyActivity.html": page})
+        self.zip("claude.zip", {"conversations.json": [{"uuid": "c", "created_at": "2026-08-06T07:00:00Z", "chat_messages": [
+            {"sender": "human", "text": "", "content": [{"type": "text", "text": "yes please"}], "created_at": "2026-08-06T07:00:00Z"},
+            {"sender": "assistant", "text": "ok", "created_at": "2026-08-06T07:00:05Z"}]}]})
+        sessions, years, twice, notes = web.collect(self.ctx, self.home)
+        got = {s.agent: s for s in sessions}
+        self.assertEqual({k: len(s.prompts) for k, s in got.items()}, {"ChatGPT": 1, "Gemini": 2, "Claude chat": 1})
+        self.assertEqual(years["ChatGPT"], {"2025": 1, "2026": 1})
+        self.assertEqual(twice, 1)
+        self.assertEqual([p[2] for p in got["Claude chat"].prompts], ["yes please"])
+        self.assertEqual(got["Gemini"].memes["ai"]["You're absolutely right"], 3)
+        self.assertEqual(datetime.fromisoformat(got["Gemini"].prompts[0][0]).timestamp(), datetime(2026, 8, 6, 7, 30, tzinfo=timezone.utc).timestamp())
+        for part in ("7 web prompts were sent by a timer", "1 web prompts were just", "1 web chats mentioned an excluded", "1 Gemini entries had a date"):
+            self.assertTrue(any(part in n for n in notes), (part, notes))
+        kept = json.dumps([s.export() for s in sessions]).lower()
+        for private in ("westrac", "cat", "stare", "secret"):
+            self.assertNotIn(private, kept)
+        self.assertIn('"idk"', kept)
+        doc = {"machine": "web", "year": 2026, "generated": "x", "notes": [], "github": None, "sessions": [s.export() for s in sessions],
+               "web": {"sites": sorted(got), "by_year": years, "asked_twice": twice}}
+        f = stats.build([doc], date(2026, 12, 1))
+        self.assertEqual((f["computers"], f["web"]["prompts"], f["web"]["coding_prompts"], f["months"]["2026-08"]["web_prompts"]), (0, 4, 0, 4))
 
 
 class GitHub(unittest.TestCase):

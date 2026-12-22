@@ -9,6 +9,8 @@ When someone asks for their wrapped:
    If `gh` is missing or logged out, help them run `gh auth login`; without it, add `--no-github`.
    If they said yes to syncing, tell them to paste the same request to their agent on the other computer, and to rerun
    this step here afterwards.
+   If they also want their ChatGPT, Gemini or Claude website chats, follow "ChatGPT, Gemini and Claude websites" in the README.
+   That makes `out/web` and `out/all`; do steps 4 to 8 in the one they want, adding `--out out/web` or `--out out/all`.
 4. Read `out/facts.json`. Do not open the raw chat history or the exports: the facts are all you need.
 5. Write `out/story.json` in this shape:
 
