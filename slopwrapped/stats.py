@@ -2,6 +2,9 @@
 import math
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
+from statistics import median
+
+from . import looks, slang
 
 AGENT_LINES_PER_DAY = 1000   # above this a repo is "suspicious" even without AI tags
 BULK_COMMIT = 5000           # bigger commits are usually data, lockfiles or imports
@@ -83,6 +86,72 @@ def repo_facts(r, year):
             "verdict": kind if commits else "no commits"}
 
 
+def personas(sessions, web_names, new_repos):
+    """A few characters who share the account. Each chat goes to the one it fits best; topics are never looked at."""
+    groups = defaultdict(list)
+    for s in sessions:
+        times, n = [datetime.fromisoformat(p[0]) for p in s["prompts"]], len(s["prompts"])
+        if not n:
+            continue
+        said = lambda ws, s=s: sum(s["words"].get(w, [0])[0] for w in ws.split())
+        rate = lambda ws: said(ws) / (n + 2)  # + 2, so one "maybe" in a one-line chat does not decide it
+        lengths, is_web = [p[1] for p in s["prompts"] if p[1]], s["agent"] in web_names
+        typical = median(lengths) if lengths else 0
+        fits = {"night": 2 * sum(t.hour in NIGHT for t in times) / n, "polite": rate(MOODS["polite"]) / .2,
+                "masher": 4 / typical if typical and not is_web and n > 1 else 0, "essay": typical / 80,
+                "maybe": rate("idk maybe") / .15, "loud": rate(MOODS["swearing"]) / .05,
+                "tabs": 1.2 if is_web and n <= 2 and 8 <= times[0].hour < 20 else 0,
+                "weekend": 1.3 if times[0].weekday() > 4 and (s["project"] or "").lower() in new_repos else 0}
+        who = max(fits, key=lambda k: min(fits[k], 2))
+        if fits[who] >= 1:
+            groups[who].append((s, n, typical, said))
+    total, out = sum(bool(s["prompts"]) for s in sessions), []
+    for who, chats in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+        if len(chats) < max(5, total / 10):
+            continue
+        n, words = sum(c[1] for c in chats), lambda ws: sum(c[3](ws) for c in chats)
+        every = lambda ws: max(1, round(n / max(1, words(ws))))
+        prompts = lambda k: "prompt" if k == 1 else f"{k} prompts"
+        habit = {"night": lambda: "Shows up after midnight", "polite": lambda: f"Kind word every {prompts(every(MOODS['polite']))}",
+                 "masher": lambda: f"{round(median(c[2] for c in chats))} words per prompt",
+                 "essay": lambda: f"{round(median(c[2] for c in chats))} words per prompt",
+                 "maybe": lambda: f"Unsure every {prompts(every('idk maybe'))}", "loud": lambda: f"Swears every {prompts(every(MOODS['swearing']))}",
+                 "tabs": lambda: "One question, then gone", "weekend": lambda: "New repo, same weekend"}[who]()
+        out.append({"id": who, "name": looks.DATA["personas"][who]["name"], "chats": len(chats), "habit": habit})
+    return out[:3] if len(out) > 1 else []
+
+
+def habits(r, words):
+    """The stats a look's rule may use (listed in looks.json)."""
+    v, t, n = r["vocabulary"], r["totals"], r["totals"]["prompts"]
+    per_month = [m["prompts_total"] for m in r["months"].values()]
+    active = [i for i, x in enumerate(per_month) if x]
+    between = [m["prompts_total"] for m in list(r["months"].values())[active[0]:active[-1] + 1] if not m["evidence_destroyed"]] if active else []
+    langs = Counter()
+    for x in r["repos"]:
+        if x["language"]:
+            langs[x["language"]] += x["commits"]
+    said, web = v["memes_you_said"], r.get("web", {}).get("prompts", 0)
+    counts = {"still_not_working": said.get("still not working", 0), "keep_going": said.get("continue / keep going", 0),
+              "just_make_it_work": said.get("just make it work", 0), "you_decide": said.get("you decide", 0),
+              "please": sum(words[w] for w in ("please", "pls", "plz")), "maybe": words["maybe"], "idk": words["idk"],
+              "absolutely_right": v["memes_ai_said"].get("You're absolutely right", 0)}
+    out = {"night_percent": r["rhythm"]["night_percent"], "peak_hour": r["rhythm"]["peak_hour"], "slop_percent": r["slop"]["score_percent"],
+           "polite": v["manners"]["polite_words"], "swear": v["manners"]["swear_words"], "longest_streak_days": r["rhythm"]["streak"]["days"],
+           "repos_created": t["repos_created"], "abandoned_repos": r["graveyard_count"],
+           "abandoned_share": round(100 * r["graveyard_count"] / t["repos_created"]) if t["repos_created"] else None,
+           "commits": t["commits"], "tokens": t["tokens"]["total"], "ais_used": sum(a["prompts"] > 0 for a in r["agents"].values()),
+           "web_prompts": web, "agent_prompts": n - web, "web_share": round(100 * web / n) if n else None,
+           "busiest_day_prompts": (r["rhythm"]["busiest_prompt_day"] or {}).get("count", 0),
+           "busiest_month_prompts": max(per_month, default=0), "quietest_month_prompts": min(between, default=None),
+           "busiest_month_share": round(100 * max(per_month) / n) if len(active) >= 3 else None, "active_months": len(active),
+           "top_language": langs.most_common(1)[0][0] if langs else None}
+    for k, x in counts.items():
+        out[{"please": "word_please", "maybe": "word_maybe", "idk": "word_idk", "absolutely_right": "ai_absolutely_right"}.get(k, "joke_" + k)] = x
+        out["rate_" + k] = round(100 * x / n, 1) if n else 0
+    return out
+
+
 def build(exports, today=None):
     """`exports` may include one with a "web" part: chats from the ChatGPT, Gemini and Claude websites."""
     year = exports[0]["year"]
@@ -161,6 +230,9 @@ def build(exports, today=None):
     for s in sessions:
         for w, (n, d) in s["words"].items():
             words[w] += n
+    said = Counter()
+    for s in sessions:
+        said.update(s["slang"] if "slang" in s else slang.from_words(s["words"]))
     moods = {}
     for mood, ws in MOODS.items():
         hit = {w: words[w] for w in ws.split() if words[w]}
@@ -212,4 +284,12 @@ def build(exports, today=None):
         n = sum(agents[a]["prompts"] for a in agents if a in web_names)
         result["web"] = {"sites": [a for a in result["agents"] if a in web_names], "prompts": n, "coding_prompts": len(prompts) - n,
                          "prompts_by_year": web["by_year"], "questions_asked_on_two_sites": web["asked_twice"]}
+    if len(prompts) >= 50:
+        result["age"] = slang.bands(said)
+        result["personas"] = personas(sessions, web_names, {r["name"].lower() for r in repos if r["created"][:4] == str(year)})
+    first = min([d for e in exports for d in e.get("first_prompt", {}).values()] + [a["first"] for a in agents.values() if a["first"]], default=None)
+    if first:
+        result["sign"] = looks.sign(first)
+    h = habits(result, words)
+    result["looks"] = {"fits": looks.matches(h), "habits": h}
     return result

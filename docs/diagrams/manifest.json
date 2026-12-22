@@ -12,19 +12,21 @@
       "title": "From history to cards",
       "type": "mermaid-flowchart",
       "file": "docs/diagrams/pipeline.flowchart.mmd",
-      "description": "What is read, what is saved, and where the person's agent writes the story and the music.",
+      "description": "What is read, what is saved, how the look is picked, and where the person's agent writes the story and the music.",
       "sources": [
         "slopwrapped/__main__.py",
         "slopwrapped/agents/**",
         "slopwrapped/model.py",
         "slopwrapped/text.py",
         "slopwrapped/memes.py",
+        "slopwrapped/slang.py",
+        "slopwrapped/looks.*",
         "slopwrapped/story.py",
         "slopwrapped/cards.*",
         "video/**",
         "slopwrapped/web.py"
       ],
-      "sources_hash": "sha256:738ca05b92eb52da"
+      "sources_hash": "sha256:aca6ea2755dd419c"
     },
     {
       "id": "sync",
@@ -36,7 +38,7 @@
         "slopwrapped/sync.py",
         "slopwrapped/__main__.py"
       ],
-      "sources_hash": "sha256:1016c616174a9c17"
+      "sources_hash": "sha256:d09f54167ab08fc1"
     },
     {
       "id": "slop-verdict",
@@ -48,7 +50,7 @@
         "slopwrapped/stats.py",
         "slopwrapped/github.py"
       ],
-      "sources_hash": "sha256:95519a00671c197d"
+      "sources_hash": "sha256:05b2d15e05a692ca"
     }
   ]
 }

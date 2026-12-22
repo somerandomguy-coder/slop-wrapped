@@ -24,7 +24,8 @@ When someone asks for their wrapped:
 ```
 
 6. Run `python -m slopwrapped check` until it prints `ok`, then `python -m slopwrapped cards`.
-7. Open `out/wrapped.html` for them. Show them the month titles and archetype and ask what to change. Their own words beat yours.
+7. Open `out/wrapped.html` for them. Show them the month titles, archetype and look, and ask what to change. Their own words beat yours.
+   Their habits picked the look. If they want another one, see "Looks" below.
 8. Offer a video to share, with its own music. Only after they are happy with the story, ask once: what should the music feel
    like, or should you surprise them? Write `out/tune.json` (see Music below), then run `uv run video/make.py` to make
    `out/wrapped.mp4`. It takes about two minutes. If they don't care about music, skip the file: there is a built-in tune.
@@ -37,6 +38,19 @@ Rules for the story:
 - For `evidence_destroyed` months, joke about the missing chats. Don't guess what happened.
 - Call the slop score a guess. Roast habits, never the person's skill, looks, identity or language.
 - Don't name private repos, clients or other people.
+
+## Looks
+
+`python -m slopwrapped looks` lists every look, which ones fit this person, and the parts that can be swapped. Put the choice in
+`out/story.json`, then run `check` and `cards` again:
+
+- `"look": "hoarder"` picks a look by its id.
+- `"look": {"palette": "forest"}` keeps their look and swaps parts, for requests such as "make mine green". The parts are
+  `palette`, `body`, `face`, `accessory`, `held`, `float`, `backdrop` and `font`.
+- `"zodiac": "chinese"` or `"vietnamese"` (Rabbit or Cat) shows the lunar-year animal instead of the western star sign. Use it only
+  if they ask. Never guess it, or a look, from their name, language or country.
+
+The age, star sign and "people in this account" cards are jokes. Never tell them how old they are or who else uses their account.
 
 ## Music
 

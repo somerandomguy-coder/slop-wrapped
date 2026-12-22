@@ -1,7 +1,7 @@
 """Official exports from the ChatGPT, Gemini and Claude websites, read straight from the zips.
 
-Web chats are far more personal than coding chats, so much less is kept: counts, times, running jokes, and only the words
-in SAFE. Titles, topics and any other words are dropped here, and this data is never synced.
+Web chats are far more personal than coding chats, so much less is kept: counts, times, running jokes, slang
+counts (slang.py), and only the words in SAFE. Titles, topics and any other words are dropped here, and this data is never synced.
 """
 import glob
 import html
@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
 from . import stats
-from .model import Session, parse_time
+from .model import Session, first_prompts, parse_time
 from . import text as T
 
 CHATGPT, GEMINI, CLAUDE = "ChatGPT", "Gemini", "Claude chat"
@@ -135,7 +135,7 @@ def collect(ctx, folder):
     bad, dropped, timers, buttons = Counter(), 0, 0, 0
     chats = read(folder, bad)
     robots, banned = scheduled(chats), [b for b in map(_flat, ctx.exclude) if b]
-    sessions, history, asked = [], defaultdict(Counter), defaultdict(list)
+    sessions, firsts, history, asked = [], [], defaultdict(Counter), defaultdict(list)
     for (site, cid), msgs in sorted(chats.items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
         if any(b in _flat(text) for _, _, text in msgs for b in banned):
             dropped += 1  # the whole chat: leaving one mention out would still count the rest
@@ -153,6 +153,7 @@ def collect(ctx, folder):
                 buttons += 1
                 continue
             history[site][str(t.year)] += 1
+            s.first = min(s.first or t, t)
             if t.year != ctx.year:
                 continue
             before = len(s.prompts)
@@ -165,6 +166,7 @@ def collect(ctx, folder):
             if len(text) > 25:
                 asked[_flat(text)[:200]].append((t, site))
         s.memes["you"].pop("YOLO", None)  # on the web this is usually the image detection model
+        firsts.append(s)
         merged = {}
         for w, (n, d) in s.words.items():
             k = w if w in SAFE else ""
@@ -184,4 +186,4 @@ def collect(ctx, folder):
         notes.append(f"{dropped} web chats mentioned an excluded name and were left out")
     if not any(site == CLAUDE for site, _ in chats) and glob.glob(os.path.join(glob.escape(folder), "manifest*.json")):
         notes.append("Claude's manifest file only holds download links. Open each one within 24 hours and put the zips in the same folder")
-    return sessions, {k: dict(sorted(v.items())) for k, v in history.items()}, twice, notes
+    return sessions, first_prompts(firsts), {k: dict(sorted(v.items())) for k, v in history.items()}, twice, notes

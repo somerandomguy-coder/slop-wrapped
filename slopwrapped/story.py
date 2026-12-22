@@ -1,6 +1,8 @@
 """Checks the part an agent writes (story.json), so it can name and roast but never invent a number."""
 import re
 
+from . import looks
+
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
@@ -18,12 +20,18 @@ def _walk(v):
 
 def check(story, facts, banned=()):
     """A list of problems; empty means the story is fine."""
-    known = set()
+    known, story = set(), dict(story)
+    want, zodiac = story.pop("look", None), story.pop("zodiac", None)
     for v in _walk({k: x for k, x in facts.items() if k != "notes"}):
         for n in NUM.findall(str(v)):
             known.add(n.replace(",", ""))
             known.add(n.replace(",", "").lstrip("0") or "0")
     bad = []
+    problem = looks.resolve(want, facts.get("looks", {}).get("fits") or ["classic"])[1]
+    if problem:
+        bad.append("look: " + problem)
+    if zodiac not in (None, "western", "chinese", "vietnamese"):
+        bad.append('zodiac: use "western", "chinese" or "vietnamese"')
     for key in ("archetype", "months"):
         if key not in story:
             bad.append(f'missing "{key}"')

@@ -8,8 +8,8 @@ import secrets
 import sys
 from datetime import datetime, timedelta, timezone
 
-from . import agents, cards, github, stats, story, sync, web
-from .model import Context
+from . import agents, cards, github, looks, stats, story, sync, web
+from .model import Context, first_prompts
 
 
 def load(path, default=None):
@@ -45,7 +45,7 @@ def export_path(a):
 
 def collect(a, cfg):
     ctx = Context(a.year, cfg.get("exclude", []))
-    sessions, notes = [], []
+    sessions, notes, first = [], [], {}
     for mod in agents.ALL:
         try:
             found, n = mod.collect(ctx, a.home)
@@ -53,6 +53,7 @@ def collect(a, cfg):
             found, n = [], [f"{mod.NAME} could not be read: {e}"]
         kept = [s for s in found if not ctx.excluded(s.cwd) and (s.prompts or s.tokens)]
         sessions += kept
+        first.update(first_prompts(s for s in found if not ctx.excluded(s.cwd)))
         notes += n
         print(f"{mod.NAME:12} {sum(len(s.prompts) for s in kept):6} prompts in {sum(bool(s.prompts) for s in kept)} chats")
     gh = None
@@ -66,7 +67,7 @@ def collect(a, cfg):
             notes.append(f"GitHub could not be read: {e}")
     path = export_path(a)
     save(path, {"schema": 1, "year": a.year, "machine": machine_name(a), "generated": datetime.now(timezone.utc).isoformat(),
-                "sessions": [s.export() for s in sessions], "github": gh, "notes": notes})
+                "sessions": [s.export() for s in sessions], "first_prompt": first, "github": gh, "notes": notes})
     for n in notes:
         print("note:", n)
     print("saved", path)
@@ -129,7 +130,7 @@ def web_chats(a, cfg):
     """Exports from the AI websites -> out/web (only those) and out/all (with the coding agents). Never synced."""
     if not a.exports or not os.path.isdir(a.exports):
         sys.exit("Say where the export zips are: python -m slopwrapped web --exports FOLDER")
-    sessions, by_year, twice, notes = web.collect(Context(a.year, cfg.get("exclude", [])), a.exports)
+    sessions, first, by_year, twice, notes = web.collect(Context(a.year, cfg.get("exclude", [])), a.exports)
     if not sessions:
         sys.exit("\n".join(["No web chats found for this year."] + notes))
     for site in web.NAMES:
@@ -138,7 +139,7 @@ def web_chats(a, cfg):
     for n in notes:
         print("note:", n)
     data = {"schema": 1, "year": a.year, "machine": "web", "generated": datetime.now(timezone.utc).isoformat(), "github": None,
-            "sessions": [s.export() for s in sessions], "notes": notes,
+            "sessions": [s.export() for s in sessions], "first_prompt": first, "notes": notes,
             "web": {"sites": sorted({s.agent for s in sessions}), "by_year": by_year, "asked_twice": twice}}
     save(os.path.join(a.out, f"web-chats-{a.year}.json"), data)
     build(a, cfg, [data], os.path.join(a.out, "web"))
@@ -159,6 +160,17 @@ def make_cards(a, cfg):
     print("saved", path)
 
 
+def show_looks(a, cfg):
+    """The looks this person can wear, then every part they can swap."""
+    fits = (load(os.path.join(a.out, "facts.json")) or {}).get("looks", {}).get("fits", [])
+    for x in sorted(looks.LOOKS.values(), key=lambda x: fits.index(x["id"]) if x["id"] in fits else 99):
+        print(f"{'fits you' if x['id'] in fits else '':9} {x['id']:15} {x['name']:32} {x['rarity']:10} {x['trigger']}")
+    print("\nParts you can swap:")
+    for k, s in looks.KINDS.items():
+        print(f"{k}: {', '.join(looks.DATA['layers'][s])}")
+    print('\nTo choose, put "look": "ID" in story.json, or swap parts: "look": {"id": "ID", "palette": "forest"}')
+
+
 def check(a, cfg):
     facts, st = load(os.path.join(a.out, "facts.json")), load(os.path.join(a.out, "story.json"))
     if not facts or not st:
@@ -172,8 +184,8 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="slopwrapped", description="A year in review for people who code with AI agents.")
-    p.add_argument("command", nargs="?", default="run", choices=["run", "collect", "facts", "web", "check", "cards"],
-                   help="run (default) = collect + sync + facts; web = read ChatGPT, Gemini and Claude website exports")
+    p.add_argument("command", nargs="?", default="run", choices=["run", "collect", "facts", "web", "check", "cards", "looks"],
+                   help="run (default) = collect + sync + facts; web = read ChatGPT, Gemini and Claude website exports; looks = list the looks")
     p.add_argument("--exports", help="for web: the folder holding the export zips")
     p.add_argument("--sync", action="store_true", help="share with your other computers through a private repo in your GitHub account")
     p.add_argument("--year", type=int, default=datetime.now().year)
@@ -184,7 +196,7 @@ def main():
     p.add_argument("--no-github", action="store_true")
     a = p.parse_args()
     try:
-        {"run": run, "collect": collect, "facts": build, "web": web_chats, "check": check, "cards": make_cards}[a.command](a, load(a.config, {}))
+        {"run": run, "collect": collect, "facts": build, "web": web_chats, "check": check, "cards": make_cards, "looks": show_looks}[a.command](a, load(a.config, {}))
     except RuntimeError as e:
         sys.exit(f"error: {e}")
 

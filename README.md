@@ -21,7 +21,17 @@ python -m slopwrapped cards       # makes the swipeable cards -> out/wrapped.htm
 
 Open `out/wrapped.html`, tap through, and use "Save image" to get a 1080 x 1920 picture of any card.
 
-**Want a video?** `uv run video/make.py` turns the cards into a 47-second vertical film, `out/wrapped.mp4`. It needs
+## Everyone gets a different look
+![Covers of all the looks](docs/looks.jpg)
+
+Your habits pick your look, and some are rarer than others. Lots of abandoned repos make you a necromancer; a 100-day streak
+makes you a cultivator. It never looks at your name, language or country. If more than one fits, tap the "Look" button to try them.
+To keep another one, tell your agent "use the dragon" or "make mine green". `python -m slopwrapped looks` lists them all.
+
+There are also three cards that are jokes built on real counts: **you type like** Gen Z (or a Boomer) from your slang, **your
+account's star sign** from its first ever prompt, and **the people who live in your account**, such as the 2am one.
+
+**Want a video?** `uv run video/make.py` turns the cards into a vertical film of about a minute, `out/wrapped.mp4`. It needs
 [uv](https://docs.astral.sh/uv/) and Chrome or Edge, and takes about two minutes.
 
 **It has music, and you can make your own.** Your agent writes the notes in `out/tune.json` and a small synth plays them in time
@@ -57,9 +67,9 @@ Don't want to upload anything? Run `python -m slopwrapped --no-github` on the ot
 
 ## Privacy
 - Everything stays on your computer unless you turn on syncing. The only network calls are to GitHub, through `gh`.
-- History is opened read-only. Prompts are never saved: exports keep word counts, times, folder names and short prompts of
+- History is opened read-only. Prompts are never saved: exports keep word and slang counts, times, the date of your first prompt, folder names and short prompts of
   up to 40 characters made only of letters. Still, treat exports as private.
-- Web chats are more personal, so less is kept: counts, times, running jokes and a fixed list of everyday words like "maybe".
+- Web chats are more personal, so less is kept: counts, times, running jokes, slang counts and a fixed list of everyday words like "maybe".
   Topics, titles and all other words are dropped, chats that mention an excluded name are skipped, and nothing is synced.
 - `facts.json` hides the names of private repos and of folders that aren't one of your public repos. Read it before sharing:
   words and short prompts come from your real chats.
@@ -77,8 +87,19 @@ Don't want to upload anything? Run `python -m slopwrapped --no-github` on the ot
   only been tested with made-up data.
 - **Antigravity's format is undocumented** and may change, and so are Cursor's and Grok Build's. Antigravity's older `.pb` chats are encrypted and can't be read.
 
+- **Which look is rare is a guess too.** The cutoffs in `looks.json` were tried on made-up people and one real one.
+- **Type like, sign and people** are jokes. They don't know your age or birthday, or how many people use your account.
+
 ## How it works
 See the [diagrams](docs/diagrams/README.md): the pipeline, syncing, and how the slop verdict is decided.
+
+## Add a look
+Looks are plain data in `slopwrapped/looks.json`: a palette, body, face, hat, held item, background and font, plus a rule such as
+`["commits", ">=", 2000]`. Copy one, change its parts, and pull request it. The tests check that its text is readable. Take
+inspiration from genres, myths and scenes, but don't copy characters, logos or names someone owns, and keep the joke on
+habits, never on a culture or a person.
+
+The slang lists are in `slopwrapped/slang.py`. A lot of "Gen Z" slang comes from Black American English and ballroom culture.
 
 ## Add a meme
 The running jokes it counts ("make no mistakes", "You're absolutely right") are in `slopwrapped/memes.py`. Pull requests welcome.

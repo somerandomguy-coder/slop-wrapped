@@ -11,9 +11,9 @@ from datetime import date, datetime, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "video")]
 import tune
-from slopwrapped import cards, github, memes, stats, story, sync, text, web
+from slopwrapped import cards, github, looks, memes, slang, stats, story, sync, text, web
 from slopwrapped.agents import antigravity, claude, codex, cursor, grok
-from slopwrapped.model import Context, Session
+from slopwrapped.model import Context, Session, first_prompts
 
 
 def varint(n):
@@ -201,7 +201,8 @@ class Web(Base):
         self.zip("claude.zip", {"conversations.json": [{"uuid": "c", "created_at": "2026-08-06T07:00:00Z", "chat_messages": [
             {"sender": "human", "text": "", "content": [{"type": "text", "text": "yes please"}], "created_at": "2026-08-06T07:00:00Z"},
             {"sender": "assistant", "text": "ok", "created_at": "2026-08-06T07:00:05Z"}]}]})
-        sessions, years, twice, notes = web.collect(self.ctx, self.home)
+        sessions, first, years, twice, notes = web.collect(self.ctx, self.home)
+        self.assertEqual(set(first), {s.agent for s in sessions})
         got = {s.agent: s for s in sessions}
         self.assertEqual({k: len(s.prompts) for k, s in got.items()}, {"ChatGPT": 1, "Gemini": 2, "Claude chat": 1})
         self.assertEqual(years["ChatGPT"], {"2025": 1, "2026": 1})
@@ -305,6 +306,86 @@ class Memes(unittest.TestCase):
         self.assertEqual(memes.count("you", "it still doesn't work"), {"still not working": 1})
 
 
+class Slang(unittest.TestCase):
+    def test_ordinary_and_technical_words_are_not_slang(self):
+        for t in ("cap the limit based on the mid value", "train yolo on this dataset", "deploy to us-east-2 in ohio", "bet on the epic in jira",
+                  "sigma is the standard deviation", "6-7 July", "fire the event", "the chat is cooked up by a recipe app"):
+            self.assertEqual(slang.count(t), {}, t)
+        self.assertEqual(slang.count("ngl it\u2019s giving yolo, ship it no cap"), {"ngl": 1, "it's giving": 1, "yolo": 1, "no cap": 1})
+
+    def test_mix(self):
+        g = slang.bands({"tho": 50, "idk": 42, "yk": 17, "haha": 16, "regards": 9, "omg": 4})
+        self.assertEqual((g["top"], sum(g["mix"].values())), ("genz", 100))
+        self.assertNotIn("regards", g["evidence"])
+        self.assertEqual(slang.bands({"idk": 3})["top"], "ageless")
+        self.assertEqual(slang.bands({"kindly": 8, "asap": 1, "lol": 9, "omg": 9})["top"], "millennial")  # "kindly" alone is weak
+
+    def test_old_exports_use_single_words_only(self):
+        self.assertEqual(slang.from_words({"ngl": [2, 1], "yolo": [9, 9], "bet": [5, 5]}), {"ngl": 2})
+
+
+class Looks(unittest.TestCase):
+    D = looks.DATA
+
+    def test_every_look_is_complete(self):
+        self.assertEqual(len(looks.LOOKS), len(self.D["looks"]) + len(self.D["age_looks"]))
+        for x in looks.LOOKS.values():
+            self.assertEqual(looks.resolve(x["id"], ["classic"])[1], None, x["id"])
+            for k in ("name", "caption", "roast", "trigger", "rarity", *looks.KINDS):
+                self.assertTrue(x[k], (x["id"], k))
+            for stat, op, want in x["rule"]:
+                self.assertIn(op, looks._OPS)
+                self.assertIn("rate_keep_going" if stat.startswith("rate_") else stat, self.D["stats"])
+        for x in [*self.D["bands"].values(), *self.D["personas"].values()]:
+            self.assertIn(x["look"], looks.LOOKS)
+        self.assertEqual(set(slang.BANDS) | {"ageless"}, set(self.D["bands"]))
+
+    def test_drawings_use_known_colours_and_nothing_from_outside(self):
+        art = json.dumps(self.D["layers"])
+        self.assertEqual(set(re.findall(r"\$([a-z]\w*)", art)) - {"ink", "paper", "slop", "lite", "dark", "pop", "pop2", "pat", "bg", "line"}, set())
+        self.assertIsNone(re.search(r"https?:|<script|<image|onload|href", art))
+
+    def test_text_is_readable_on_every_background(self):
+        def light(h):
+            h = h[1:] if len(h) == 7 else "".join(c * 2 for c in h[1:])
+            v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            return sum(k * (x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4) for k, x in zip((.2126, .7152, .0722), v))
+        ratio = lambda a, b: (max(light(a), light(b)) + .05) / (min(light(a), light(b)) + .05)
+        for name, p in self.D["layers"]["palettes"].items():
+            for bg in p["bg"]:
+                self.assertGreaterEqual(max(ratio(p["ink"], bg), ratio(p["paper"], bg)), 4.5, (name, bg))
+            self.assertGreaterEqual(ratio(p["ink"], p["paper"]), 7, name)
+
+    def test_picking_and_swapping(self):
+        self.assertEqual(looks.matches({}), ["classic"])
+        self.assertEqual(looks.matches({"tokens": 6e9, "top_language": "Python"}), ["mothership", "gorgon"])
+        self.assertNotIn("gorgon", looks.matches({"top_language": None}))
+        self.assertEqual(looks.resolve({"palette": "forest"}, ["gorgon"])[0]["palette"], "forest")
+        for bad in ("nope", {"palette": "nope"}, {"colour": "red"}, {"id": "cultivator", "body": "crt"}):
+            self.assertTrue(looks.resolve(bad, ["classic"])[1], bad)
+
+    def test_sign_is_the_accounts_birthday(self):
+        self.assertEqual(looks.sign("2023-08-07"), {"first_prompt": "2023-08-07", "western": "leo", "chinese": "rabbit", "vietnamese": "cat"})
+        self.assertEqual(looks.sign("2026-01-05")["western"], "capricorn")
+        self.assertEqual(looks.sign("2024-02-09")["chinese"], "rabbit")   # the day before lunar new year
+        self.assertEqual(looks.sign("2024-02-10")["chinese"], "dragon")
+
+    def test_first_prompt_can_be_from_an_older_year(self):
+        s = Session(Context(2026), "Codex", "a")
+        s.add_prompt("2024-05-01T12:00:00Z", "hello")
+        self.assertEqual((s.prompts, first_prompts([s])), ([], {"Codex": "2024-05-01"}))
+
+    def test_personas_show_only_counts(self):
+        def chats(n, hour, words, count):
+            return [{"key": f"{hour}{i}", "agent": "Codex", "project": "secretthing", "tokens": {}, "ai_words": {}, "words": words,
+                     "prompts": [[f"2026-03-0{1 + i % 5}T{hour:02}:00:00+00:00", count, "a private phrase"]] * 3} for i in range(n)]
+        got = stats.personas(chats(8, 2, {}, 20) + chats(6, 14, {"please": [6, 3]}, 20) + chats(2, 14, {}, 200), set(), set())
+        self.assertEqual([(p["id"], p["chats"]) for p in got], [("night", 8), ("polite", 6)])
+        self.assertEqual(got[1]["habit"], "Kind word every prompt")
+        self.assertNotIn("private", json.dumps(got) + json.dumps(got).replace("secretthing", "private"))
+        self.assertEqual(stats.personas(chats(8, 2, {}, 20), set(), set()), [])
+
+
 class FakeGitHub:
     """Enough of `gh` for sync: one account, one repo."""
     def __init__(self, private=True):
@@ -353,6 +434,7 @@ class Sync(Base):
 class Cards(unittest.TestCase):
     def test_data_cannot_break_out_of_the_page(self):
         html = cards.render({"year": 2026, "x": "</script><b>"}, {})
+        self.assertNotIn("/*LOOKS*/", html)
         self.assertNotIn("</script><b>", html)
         self.assertNotIn("__DATA__", html)
 

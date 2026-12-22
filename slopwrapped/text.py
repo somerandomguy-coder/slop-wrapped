@@ -16,6 +16,11 @@ def clean(text):
     return _NOISE.sub(" ", _CODE.sub(" ", text))
 
 
+def plain(text):
+    """Without tags, code and links, but with punctuation and digits. Only for counting, never for keeping."""
+    return re.sub(r"https?://\S+", " ", _CODE.sub(" ", _BLOCK.sub(" ", text))).strip()
+
+
 def words(text, banned=()):
     out = []
     for w in _WORD.findall(clean(text).lower()):

@@ -3,7 +3,7 @@ import hashlib
 from collections import Counter, defaultdict
 from datetime import datetime
 
-from . import memes
+from . import memes, slang
 from . import text as T
 
 
@@ -30,12 +30,16 @@ class Session:
         self.key = hashlib.sha256(f"{agent}:{sid}".encode()).hexdigest()[:16]
         self.prompts, self.words, self.ai_words = [], {}, Counter()
         self.memes = {"you": Counter(), "ai": Counter()}
+        self.slang = Counter()
+        self.first = None  # the oldest prompt of any year, for the account's birthday
         self.tokens = defaultdict(lambda: [0, 0, 0])  # "month|model" -> fresh input, cached input, output
 
     def add_prompt(self, when, text):
         when = parse_time(when)
+        self.first = min(self.first or when, when)
         if when.year != self.ctx.year:
             return
+        self.slang.update(slang.count(T.plain(text)))
         long = len(text) > T.LONG
         ws = [] if long else T.words(text, self.ctx.exclude)
         self.prompts.append([when.isoformat(timespec="seconds"), len(ws), None if long else T.phrase(text, self.ctx.exclude)])
@@ -60,4 +64,14 @@ class Session:
         name = (self.cwd or "").replace("\\", "/").rstrip("/").split("/")[-1] or None
         return {"key": self.key, "agent": self.agent, "project": name, "prompts": sorted(self.prompts),
                 "words": self.words, "ai_words": dict(self.ai_words), "tokens": dict(self.tokens),
-                "memes": {k: dict(v) for k, v in self.memes.items()}}
+                "memes": {k: dict(v) for k, v in self.memes.items()}, "slang": dict(self.slang)}
+
+
+def first_prompts(sessions):
+    """{agent: day of its oldest prompt}"""
+    out = {}
+    for s in sessions:
+        if s.first:
+            day = s.first.date().isoformat()
+            out[s.agent] = min(out.get(s.agent, day), day)
+    return out
