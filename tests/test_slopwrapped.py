@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -7,7 +8,9 @@ import unittest
 import zipfile
 from datetime import date, datetime, timezone
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "video")]
+import tune
 from slopwrapped import cards, github, memes, stats, story, sync, text, web
 from slopwrapped.agents import antigravity, claude, codex, cursor, grok
 from slopwrapped.model import Context, Session
@@ -352,6 +355,34 @@ class Cards(unittest.TestCase):
         html = cards.render({"year": 2026, "x": "</script><b>"}, {})
         self.assertNotIn("</script><b>", html)
         self.assertNotIn("__DATA__", html)
+
+
+
+class Tune(unittest.TestCase):
+    def read(self, *path):
+        with open(os.path.join(ROOT, *path), encoding="utf-8") as f:
+            return f.read()
+
+    def test_note_names(self):
+        self.assertEqual([tune.midi(n) for n in ("C4", "A4", "Bb2", "C#5", "H2", 60)], [60, 69, 46, 73, None, None])
+
+    def test_default_and_the_example_in_the_docs(self):
+        example = json.loads(self.read("AGENTS.md").split("## Music")[1].split("```json")[1].split("```")[0])
+        self.assertEqual(tune.check(tune.DEFAULT), [])
+        self.assertEqual(tune.check(example), [])
+
+    def test_mistakes_are_explained(self):
+        for bad in ({"tempo": 90}, {"chords": []}, {"chords": [["C5", "E4", "G4", "B4"]]}, {"chords": [["C3", "x", "G4", "B4"]]},
+                    {"melody": [[[16, "C5"]]]}, {"melody": [[["C5", 0]]]}, {"melody": [3]}, {"bass": [[0, 0]]}, {"bass": 1},
+                    {"kick": [True]}, {"hats": "all"}, {"lead": []}, {"swing": 50}, {"levels": {"drums": "loud"}}, []):
+            self.assertEqual(len(tune.check(bad)), 1, bad)
+
+    def test_every_card_change_lands_on_a_step(self):
+        scenes = self.read("video", "timeline.js").split("SCENES=[")[1].split("]];")[0]
+        lengths = [float(x) for x in re.findall(r"',([\d.]+)", scenes)]
+        self.assertGreater(len(lengths), 10)
+        for x in lengths:
+            self.assertAlmostEqual(x / .2, round(x / .2))
 
 
 if __name__ == "__main__":

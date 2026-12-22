@@ -23,5 +23,9 @@ flowchart TD
     cards --> page[(wrapped.html)]
     page --> want{Want a video?}
     want -- yes --> film[Draw each frame in Chrome or Edge]
-    film --> video([wrapped.mp4])
+    want -- yes --> tune[Agent writes tune.json, or the built-in tune is used]
+    tune --> synth[Play the tune in time with the cards]
+    film --> video([wrapped.mp4 with music])
+    synth --> video
+    video -.->|change the tune| tune
     want -- no --> done([Swipe the cards or save images])

@@ -25,7 +25,11 @@ When someone asks for their wrapped:
 
 6. Run `python -m slopwrapped check` until it prints `ok`, then `python -m slopwrapped cards`.
 7. Open `out/wrapped.html` for them. Show them the month titles and archetype and ask what to change. Their own words beat yours.
-8. Offer a video to share: `uv run video/make.py` makes `out/wrapped.mp4`. Run it only after they are happy with the story.
+8. Offer a video to share, with its own music. Only after they are happy with the story, ask once: what should the music feel
+   like, or should you surprise them? Write `out/tune.json` (see Music below), then run `uv run video/make.py` to make
+   `out/wrapped.mp4`. It takes about two minutes. If they don't care about music, skip the file: there is a built-in tune.
+9. Ask them to listen, since you can't hear it. Change `out/tune.json` and run `uv run video/make.py --music-only`, which takes
+   seconds, until they like it.
 
 Rules for the story:
 - Every number must be in `facts.json`. Never estimate, add up or round your own.
@@ -33,3 +37,38 @@ Rules for the story:
 - For `evidence_destroyed` months, joke about the missing chats. Don't guess what happened.
 - Call the slop score a guess. Roast habits, never the person's skill, looks, identity or language.
 - Don't name private repos, clients or other people.
+
+## Music
+
+The music is made from sine waves and noise by `video/music.py`. You only write the notes, in `out/tune.json`. Make it fit
+this person: their archetype, their months, the mood they asked for. This is an example, not a template to copy:
+
+```json
+{
+ "chords": [["C3", "G3", "C4", "E4"], ["A2", "G3", "C4", "E4"], ["F2", "A3", "C4", "E4"], ["G2", "G3", "B3", "D4"]],
+ "melody": [[[0, "E5"], [3, "G5"], [6, "E5"], [10, "D5"], [12, "C5"]], [[2, "C5"], [4, "D5"], [8, "E5", 2]]],
+ "bass": [[0, 0, 3], [6, 0, 2], [8, 7, 2], [10, 0, 3]],
+ "kick": [0, 6, 10],
+ "snare": [4, 12],
+ "hats": [0, 2, 4, 6, 8, 10, 12, 14],
+ "lead": "soft",
+ "swing": 10,
+ "levels": {"lead": 1.1}
+}
+```
+
+- A bar is 16 steps, 0 to 15. Beats are 0, 4, 8 and 12. The speed stays at 75 beats a minute so card changes land on a step.
+  For a faster feel use more hats and kicks; for a slower one use fewer.
+- `chords`: one per bar, then they repeat. The first note is the bass root (E2 to E3), then 3 to 5 notes (C3 to E5).
+- `melody`: one list per bar, then they repeat. Each note is `[step, note]`, C4 to E6. A third number slides into the note from
+  that many semitones below.
+- `bass`: `[step, semitones above the root, length in steps]`. A fourth number slides from that many semitones above.
+- `lead`: `square` (cartoon), `saw` (buzzy) or `soft` (gentle). `swing`: 0 is stiff, 14 is relaxed, 33 is very loose.
+- `levels`: volume of `drums`, `bass`, `keys`, `lead` and `fx`, where 1 is normal.
+- Every setting is optional; missing ones come from the built-in tune. If you change the chords, write a new melody and bass too.
+
+Rules for the music:
+- Write something new. Never copy the melody, chords or beat of an existing song, even if asked, and never add samples or audio
+  files. If they name a song or an artist, use only the general mood, such as "slow and dreamy".
+- To sound good: stay in one key, put chord notes on the beats, leave gaps, and repeat a short idea with small changes.
+- If they want to learn, build it with them one layer at a time: kick, snare, hats, bass, then chords and melody.

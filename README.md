@@ -22,8 +22,15 @@ python -m slopwrapped cards       # makes the swipeable cards -> out/wrapped.htm
 Open `out/wrapped.html`, tap through, and use "Save image" to get a 1080 x 1920 picture of any card.
 
 **Want a video?** `uv run video/make.py` turns the cards into a 47-second vertical film, `out/wrapped.mp4`. It needs
-[uv](https://docs.astral.sh/uv/) and Chrome or Edge, and takes about two minutes. There is no sound: add a song in the app
-you post it with.
+[uv](https://docs.astral.sh/uv/) and Chrome or Edge, and takes about two minutes.
+
+**It has music, and you can make your own.** Your agent writes the notes in `out/tune.json` and a small synth plays them in time
+with the cards. It is all sine waves and noise: no samples, no AI music model, nobody's song. Paste this to your agent:
+
+> Make the music for my wrapped video. I want it to feel like ... (sleepy, chaotic, a video game boss, 4am). Teach me as you go.
+
+To write it by hand, see "Music" in [AGENTS.md](AGENTS.md). `uv run video/make.py --music-only` redoes just the music in seconds,
+and `--no-music` makes a silent film if you would rather add a song in the app you post it with.
 
 ## ChatGPT, Gemini and Claude websites
 Ask each site for your data and put the zips in one folder. Don't unzip them:

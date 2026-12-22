@@ -1,5 +1,6 @@
 // Turns the cards into a film. __film.frame(t) draws the exact picture for second t, so every export is identical.
 window.__film=(()=>{
+// Every length is a multiple of 0.2 s, one step of the music, so each card change lands on the beat.
 const SCENES=[['cover',3.2],['guess',5.4],['tokens',3.8],['agents',4.4],['sides',4.6],['breakup',4.8],['night',4.4],['manners',4.2],['memes',4.6],['slop',4.4],['eras',4.8],['trade',4.2],['outro',3.6]];
 const LINK='github.com/somerandomguy-coder/slop-wrapped';
 const deck=window.__deck,stage=document.getElementById('stage'),root=document.getElementById('deck');

@@ -12,7 +12,7 @@
       "title": "From history to cards",
       "type": "mermaid-flowchart",
       "file": "docs/diagrams/pipeline.flowchart.mmd",
-      "description": "What is read, what is saved, and where the person's agent writes the story.",
+      "description": "What is read, what is saved, and where the person's agent writes the story and the music.",
       "sources": [
         "slopwrapped/__main__.py",
         "slopwrapped/agents/**",
@@ -24,7 +24,7 @@
         "video/**",
         "slopwrapped/web.py"
       ],
-      "sources_hash": "sha256:0a448e6e285101af"
+      "sources_hash": "sha256:738ca05b92eb52da"
     },
     {
       "id": "sync",
