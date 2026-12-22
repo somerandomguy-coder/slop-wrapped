@@ -91,6 +91,8 @@ def build(a, cfg, exports=None, out=None):
     t = facts["totals"]
     print(f"{str(facts['computers']) + ' computer(s)' if facts['computers'] else 'Websites'} -> {path}: {t['prompts']:,} prompts, {t['commits']:,} commits, "
           f"{t['tokens']['total']:,} tokens" + (f", slop score {facts['slop']['score_percent']}%" if t["commits"] else ""))
+    if not t["prompts"]:
+        print("hint: no coding-agent chats found here. If you use the ChatGPT, Gemini or Claude websites, see the README")
 
 
 def run(a, cfg):

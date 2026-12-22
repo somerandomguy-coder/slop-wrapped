@@ -24,7 +24,7 @@
         "video/**",
         "slopwrapped/web.py"
       ],
-      "sources_hash": "sha256:8634a89b6ae30ba0"
+      "sources_hash": "sha256:0a448e6e285101af"
     },
     {
       "id": "sync",
@@ -36,7 +36,7 @@
         "slopwrapped/sync.py",
         "slopwrapped/__main__.py"
       ],
-      "sources_hash": "sha256:e1fe7b1b465ad09c"
+      "sources_hash": "sha256:1016c616174a9c17"
     },
     {
       "id": "slop-verdict",
