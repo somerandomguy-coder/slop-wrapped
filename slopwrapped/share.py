@@ -38,7 +38,7 @@ example examples detail details note notes rule rules point points case cases ki
 choice choices result results thing everything whole half most least enough extra spare please appreciate thankful careful
 carefully proper properly proof honest nicely well better worse bored tired excited happy sad mad angry confusing annoying boring
 interesting cool cute ugly pretty beautiful fancy plain loud quiet bright dark light wild magic boom nuke cursed blessed haunted
-gremlin goblin wizard robot robots human humans slop garbage trash junk mess messy spaghetti banger lets let us our ours yours
+pop gremlin goblin wizard robot robots human humans slop garbage trash junk mess messy spaghetti banger lets let us our ours yours
 everybody everyone anyone someone nobody somebody person people user users""".split())
 CODING = set("""app apps api apis code codes coding codebase bug bugs buggy debug debugging feature features function functions
 method methods class classes object objects variable variables constant constants parameter parameters argument arguments string

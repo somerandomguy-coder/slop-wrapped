@@ -4,7 +4,8 @@
     "tests/**",
     "*.md",
     "config.example.json",
-    ".gitignore"
+    ".gitignore",
+    "LICENSE"
   ],
   "diagrams": [
     {
@@ -21,12 +22,13 @@
         "slopwrapped/memes.py",
         "slopwrapped/slang.py",
         "slopwrapped/looks.*",
+        "slopwrapped/share.py",
         "slopwrapped/story.py",
         "slopwrapped/cards.*",
         "video/**",
         "slopwrapped/web.py"
       ],
-      "sources_hash": "sha256:aca6ea2755dd419c"
+      "sources_hash": "sha256:bedab0de75196f2c"
     },
     {
       "id": "sync",
@@ -38,7 +40,7 @@
         "slopwrapped/sync.py",
         "slopwrapped/__main__.py"
       ],
-      "sources_hash": "sha256:d09f54167ab08fc1"
+      "sources_hash": "sha256:b54389a7fdc439d5"
     },
     {
       "id": "slop-verdict",
@@ -50,7 +52,7 @@
         "slopwrapped/stats.py",
         "slopwrapped/github.py"
       ],
-      "sources_hash": "sha256:05b2d15e05a692ca"
+      "sources_hash": "sha256:5d5e840a2dad93e8"
     }
   ]
 }

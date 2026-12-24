@@ -1,3 +1,4 @@
 {
- "exclude": ["name-of-a-repo-or-folder-to-leave-out-completely"]
+ "exclude": ["name-of-a-repo-or-folder-to-leave-out-completely"],
+ "show": []
 }

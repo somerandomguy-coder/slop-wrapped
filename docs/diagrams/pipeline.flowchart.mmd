@@ -13,13 +13,17 @@ flowchart TD
     collect[Count prompts, words, slang, memes and tokens] --> mine[(This computer's export)]
     mine --> merge[Merge, counting each chat once]
     others[(Other computers' exports)] -.->|if syncing| merge
-    merge --> facts[(facts.json)]
+    merge --> names{Could the word be a private name?}
+    names -- no --> facts[(facts.json)]
+    names -- yes --> held[(Held back, listed for the person)]
+    held -.->|person allows it| facts
+    held --> check
     facts --> write[Agent writes story.json]
     write -.->|swap the look| look
     write --> check{Story passes the check?}
     facts --> check
     check -- no --> write
-    check -- yes --> cards[Build the cards]
+    check -- yes --> cards[Build the cards with only what they draw]
     facts --> look[Pick the look that fits their habits]
     looks[(Looks and their rules)] --> look
     look --> cards

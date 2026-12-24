@@ -3,6 +3,14 @@
 A year in review for people who code with AI agents. It reads the chat history already on your computer and your GitHub
 commits, counts things, and lets your own agent name your months and roast you.
 
+![Five cards made from sample data: cover, favourite words, running jokes, abandoned repos and the final card](docs/sample.jpg)
+
+**Just looking?** `python tests/sample.py` makes the cards above from a made-up person and reads nothing of yours. Open
+`out/sample/wrapped.html`.
+
+**Before you trust it:** every commit here is co-written with Claude Code, so by its own rule this repo is certified slop. The tests
+run on made-up data only, and most chat formats it reads are undocumented, so one app update can break a reader. The slop score is a guess.
+
 **Reads:** Claude Code, Codex, Antigravity, Cursor, Grok Build, GitHub. **Needs:** Python 3.9+ and the `gh` command, logged in.
 Codex's compressed logs also need Python 3.14, `pip install zstandard`, or the `zstd` command.
 
@@ -63,7 +71,7 @@ once, and your exclude list is shared. To stop, delete that repo and remove `"sy
 Don't want to upload anything? Run `python -m slopwrapped --no-github` on the other computer, copy its
 `out/export-*.json` into this `out/` folder, then run `python -m slopwrapped facts`.
 
-**Leave something out completely:** copy `config.example.json` to `config.json` and list repo or folder names.
+**Leave something out completely:** copy `config.example.json` to `config.json` and list repo or folder names under `exclude`.
 
 ## Privacy
 - Everything stays on your computer unless you turn on syncing. The only network calls are to GitHub, through `gh`.
@@ -71,8 +79,12 @@ Don't want to upload anything? Run `python -m slopwrapped --no-github` on the ot
   up to 40 characters made only of letters. Still, treat exports as private.
 - Web chats are more personal, so less is kept: counts, times, running jokes, slang counts and a fixed list of everyday words like "maybe".
   Topics, titles and all other words are dropped, chats that mention an excluded name are skipped, and nothing is synced.
-- `facts.json` hides the names of private repos and of folders that aren't one of your public repos. Read it before sharing:
-  words and short prompts come from your real chats.
+- **Names stay off the cards.** The words you type far more than your AI does are often a client, a colleague or a private project.
+  So the cards and `facts.json` only use words from a list of ordinary ones (`slopwrapped/share.py`), and never the name of a private repo or of a
+  folder that isn't one of your public repos. The rest is printed as "held back". To show one, add it to `config.json`: `"show": ["word"]`.
+- `out/wrapped.html` holds only what the cards draw, so you can send it to a friend. Don't send the rest of `out/`.
+- `check` stops a story that mentions a held-back word or a private repo or folder name. It can't know a name you hardly ever typed, and a name that is
+  also an ordinary word gets through ("Ruby"), so read your cards before you post them.
 - If your agent writes the story, it reads `facts.json`, so that file goes to your agent's provider.
 
 ## How honest are the numbers?
@@ -107,3 +119,6 @@ The running jokes it counts ("make no mistakes", "You're absolutely right") are 
 ## Add another agent
 Copy a file in `slopwrapped/agents/`, return `Session` objects, add it to `ALL`, and add a test.
 Run the tests with `python -m unittest discover -s tests`.
+
+## License
+[MIT](LICENSE)

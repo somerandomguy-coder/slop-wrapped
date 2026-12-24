@@ -6,6 +6,8 @@ When someone asks for their wrapped:
 2. Ask once: do you code with AI on another computer too? If yes, explain that syncing uploads word counts, short prompts,
    chat times and folder names to a private repo in their own GitHub account. Only if they say yes, add `--sync` in step 3.
 3. Run `python -m slopwrapped` (or `python -m slopwrapped --sync`). Tell them about any `note:` lines.
+   If it prints words it held back because they could be names, read them out and ask once if any may be on the cards. Add only the ones
+   they pick to `config.json` (`"show": ["word"]`), then run `python -m slopwrapped facts`. If unsure, leave them out.
    If `gh` is missing or logged out, help them run `gh auth login`; without it, add `--no-github`.
    If they said yes to syncing, tell them to paste the same request to their agent on the other computer, and to rerun
    this step here afterwards.
@@ -37,7 +39,7 @@ Rules for the story:
 - Every month in the facts gets a title, based on that month's repos, languages and activity.
 - For `evidence_destroyed` months, joke about the missing chats. Don't guess what happened.
 - Call the slop score a guess. Roast habits, never the person's skill, looks, identity or language.
-- Don't name private repos, clients or other people.
+- Don't name private repos, clients or other people, even if you know them from somewhere else. `check` catches the ones the tool has seen.
 
 ## Looks
 
