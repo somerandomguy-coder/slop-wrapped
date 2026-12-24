@@ -104,7 +104,9 @@ def build(a, cfg, exports=None, out=None):
 def run(a, cfg):
     """Everything for this computer: get the others' exports, read this one, share it, rebuild the facts."""
     s = None
-    if a.sync or cfg.get("sync"):
+    if a.no_github and (a.sync or cfg.get("sync")):
+        print("Sync         skipped, because syncing goes through GitHub and you said --no-github")
+    elif a.sync or cfg.get("sync"):
         s = sync.Sync()
         s.open()
         if not cfg.get("sync"):
@@ -155,10 +157,19 @@ def web_chats(a, cfg):
         print("hint: run python -m slopwrapped first to also get a version with your coding agents")
 
 
+def held_names(a):
+    """Older versions wrote facts.json with every name still in it, and no held-back.json. Never make cards from those."""
+    held = load(os.path.join(a.out, "held-back.json"))
+    if held is None:
+        sys.exit("facts.json is from an older version, so it may hold private names. Make it again: python -m slopwrapped facts (or web)")
+    return held
+
+
 def make_cards(a, cfg):
     facts = load(os.path.join(a.out, "facts.json"))
     if not facts:
         sys.exit("Run this first: python -m slopwrapped")
+    held_names(a)
     path = os.path.join(a.out, "wrapped.html")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(cards.render(facts, load(os.path.join(a.out, "story.json"), {})))
@@ -180,7 +191,7 @@ def check(a, cfg):
     facts, st = load(os.path.join(a.out, "facts.json")), load(os.path.join(a.out, "story.json"))
     if not facts or not st:
         sys.exit("Needs both facts.json and story.json in " + a.out)
-    bad = story.check(st, facts, cfg.get("exclude", []), load(os.path.join(a.out, "held-back.json")))
+    bad = story.check(st, facts, cfg.get("exclude", []), held_names(a))
     print("\n".join(bad) or "ok")
     sys.exit(1 if bad else 0)
 
@@ -198,7 +209,7 @@ def main():
     p.add_argument("--config", default="config.json")
     p.add_argument("--machine", help="a name for this computer (default: its hostname)")
     p.add_argument("--home", default=os.path.expanduser("~"), help="where the agents keep their folders")
-    p.add_argument("--no-github", action="store_true")
+    p.add_argument("--no-github", action="store_true", help="never contact GitHub, not even to sync")
     a = p.parse_args()
     try:
         {"run": run, "collect": collect, "facts": build, "web": web_chats, "check": check, "cards": make_cards, "looks": show_looks}[a.command](a, load(a.config, {}))

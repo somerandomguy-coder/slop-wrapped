@@ -74,7 +74,8 @@ Don't want to upload anything? Run `python -m slopwrapped --no-github` on the ot
 **Leave something out completely:** copy `config.example.json` to `config.json` and list repo or folder names under `exclude`.
 
 ## Privacy
-- Everything stays on your computer unless you turn on syncing. The only network calls are to GitHub, through `gh`.
+- Everything stays on your computer unless you turn on syncing. The only network calls are to GitHub, through `gh`, and
+  `--no-github` makes none, even with syncing on.
 - History is opened read-only. Prompts are never saved: exports keep word and slang counts, times, the date of your first prompt, folder names and short prompts of
   up to 40 characters made only of letters. Still, treat exports as private.
 - Web chats are more personal, so less is kept: counts, times, running jokes, slang counts and a fixed list of everyday words like "maybe".
@@ -83,8 +84,9 @@ Don't want to upload anything? Run `python -m slopwrapped --no-github` on the ot
   So the cards and `facts.json` only use words from a list of ordinary ones (`slopwrapped/share.py`), and never the name of a private repo or of a
   folder that isn't one of your public repos. The rest is printed as "held back". To show one, add it to `config.json`: `"show": ["word"]`.
 - `out/wrapped.html` holds only what the cards draw, so you can send it to a friend. Don't send the rest of `out/`.
-- `check` stops a story that mentions a held-back word or a private repo or folder name. It can't know a name you hardly ever typed, and a name that is
-  also an ordinary word gets through ("Ruby"), so read your cards before you post them.
+- `check` stops a story that mentions a held-back word or a private repo or folder name. It can't know a name you hardly ever typed, half of a longer
+  folder name, or another spelling ("Nguyen" for "Nguyễn"), and a name that is also an ordinary word gets through ("Ruby"). So read your cards
+  before you post them.
 - If your agent writes the story, it reads `facts.json`, so that file goes to your agent's provider.
 
 ## How honest are the numbers?

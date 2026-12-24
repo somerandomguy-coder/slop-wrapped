@@ -4,6 +4,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+import unicodedata
 import unittest
 import zipfile
 from contextlib import redirect_stdout
@@ -540,6 +541,26 @@ class Sharing(Base):
     def test_no_github_means_no_github(self):
         with mock.patch.object(sync, "Sync", side_effect=AssertionError("GitHub was asked")):
             self.cli("run", "--no-github")
+            self.write("config.json", [{"sync": True}])  # syncing was turned on earlier: --no-github still wins
+            self.assertIn("skipped", self.cli("run", "--no-github"))
+
+    def test_a_name_is_found_however_it_is_written(self):
+        facts, _ = self.make()
+        held = {"names": ["ZephyrPay", unicodedata.normalize("NFD", "Hải-app")], "words": ["vy", "nguyễn"]}
+        check = lambda line: story.check({"archetype": {}, "months": {m: {"title": "Quiet"} for m in facts["months"]}, "roasts": [line]}, facts, held=held)
+        for line in ("Zephyr Pay again", "zephyr-pay again", "Vy broke it", "Hải App is back", unicodedata.normalize("NFD", "Nguyễn helped")):
+            self.assertTrue(check(line), line)
+        self.assertEqual(check("Every heavy app needs pay and a zephyr."), [])
+
+    def test_facts_from_an_older_version_make_no_cards(self):
+        self.make()
+        os.remove(os.path.join(self.out, "wrapped.html"))
+        os.remove(os.path.join(self.out, "held-back.json"))  # older versions never wrote it
+        self.write("out/story.json", [{"months": {}}])
+        for step in ("cards", "check"):
+            with self.assertRaisesRegex(SystemExit, "older version"):
+                self.cli(step)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "wrapped.html")))
 
 
 class Tune(unittest.TestCase):

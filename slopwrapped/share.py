@@ -6,6 +6,8 @@ person allows them with "show" in config.json. Adding words is welcome, but neve
 nothing about health, money, religion, family or love life.
 """
 import re
+import unicodedata
+from functools import lru_cache
 
 EVERYDAY = set("""ok okay yes yep nope nah hmm wait actually
 basically honestly literally kinda gonna wanna tho thru somehow stuff bit little oh hey hello hi again continue keep explain
@@ -83,15 +85,21 @@ def private_names(sessions, github):
     return {r["name"] for r in repos if r["private"]} | {s["project"] for s in sessions if s["project"] and s["project"].lower() not in public}
 
 
-def _pattern(names):
-    """Finds the names however they are spaced: "acme-billing" and "AcmeBilling" are also "Acme Billing"."""
-    split = [re.findall(r"[^\W_]+", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", n)) for n in names]
-    found = [r"[\W_]*".join(map(re.escape, parts)) for parts in split if len("".join(parts)) > 2]
+def _pattern(names, shortest=3):
+    """Finds the names however they are spaced: "acme-billing" and "acmebilling" are also "Acme Billing"."""
+    letters = [re.findall(r"[^\W_]", unicodedata.normalize("NFC", n)) for n in names]
+    found = [(r"[\W_]*" if len(x) > 3 else "").join(map(re.escape, x)) for x in letters if len(x) >= shortest]
     return re.compile(rf"(?<![^\W_])(?:{'|'.join(found)})(?![^\W_])", re.I) if found else None
 
 
+@lru_cache(maxsize=None)
+def _one(name):
+    return _pattern([name], shortest=2)  # "Vy" is a name too
+
+
 def mentions(text, names):
-    return [n for n in names if (p := _pattern([n])) and p.search(text)]
+    text = unicodedata.normalize("NFC", text)
+    return [n for n in names if (p := _one(n)) and p.search(text)]
 
 
 def may_show(ordinary, names, show=(), exclude=()):
