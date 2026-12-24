@@ -200,7 +200,7 @@ class Web(Base):
         cell = lambda t, when, chat: ('<div class="outer-cell x"><div class="content-cell mdl-typography--body-1">Prompted ' + t + "<br>" + when
                                       + "<br><p>You&#39;re absolutely right</p></div>https://gemini.google.com/app/" + chat + "</div>")
         page = "".join([cell(same + "?", "Aug 6, 2026, 6:30:00\u202fPM AEDT", "aa"), cell("Start research", "Aug 6, 2026, 6:31:00 PM AEDT", "aa"),
-                        cell("idk please help Westrac", "Aug 6, 2026, 6:32:00 PM GMT+11", "aa"), cell("x", "Aug 6, 2026, 6:32:00 PM ???", "aa")]
+                        cell("idk please help Samplecorp", "Aug 6, 2026, 6:32:00 PM GMT+11", "aa"), cell("x", "Aug 6, 2026, 6:32:00 PM ???", "aa")]
                        + [cell("send me the daily homework", f"Sep {d}, 2026, 10:0{d}:00 PM AEST", "bb") for d in range(1, 8)])
         self.zip("takeout.zip", {"Takeout/My Activity/Gemini Apps/MyActivity.html": page})
         self.zip("claude.zip", {"conversations.json": [{"uuid": "c", "created_at": "2026-08-06T07:00:00Z", "chat_messages": [
@@ -218,7 +218,7 @@ class Web(Base):
         for part in ("7 web prompts were sent by a timer", "1 web prompts were just", "1 web chats mentioned an excluded", "1 Gemini entries had a date"):
             self.assertTrue(any(part in n for n in notes), (part, notes))
         kept = json.dumps([s.export() for s in sessions]).lower()
-        for private in ("westrac", "cat", "stare", "secret"):
+        for private in ("samplecorp", "cat", "stare", "secret"):
             self.assertNotIn(private, kept)
         self.assertIn('"idk"', kept)
         doc = {"machine": "web", "year": 2026, "generated": "x", "notes": [], "github": None, "sessions": [s.export() for s in sessions],
