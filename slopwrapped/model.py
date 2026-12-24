@@ -1,5 +1,6 @@
 """The one shape every agent adapter produces."""
 import hashlib
+import re
 import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -12,6 +13,7 @@ def parse_time(v):
     """ISO string or unix seconds/milliseconds -> local, timezone-aware datetime."""
     if isinstance(v, (int, float)):
         return datetime.fromtimestamp(v / 1000 if v > 1e11 else v).astimezone()
+    v = re.sub(r"\.(\d+)", lambda m: "." + m[1][:6].ljust(6, "0"), v)  # before 3.11 Python reads only 3 or 6 decimals; Grok writes 9
     return datetime.fromisoformat(v.replace("Z", "+00:00")).astimezone()
 
 
