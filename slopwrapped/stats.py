@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from statistics import median
 
-from . import looks, slang
+from . import looks, share, slang
 
 AGENT_LINES_PER_DAY = 1000   # above this a repo is "suspicious" even without AI tags
 BULK_COMMIT = 5000           # bigger commits are usually data, lockfiles or imports
@@ -27,6 +27,8 @@ MOODS = {
     "unsure": "idk maybe guess dunno unsure confused",
     "chill": "bro dude lol haha hahaha lmao yk yeah",
 }
+MOOD_WORDS = {w for ws in MOODS.values() for w in ws.split()}
+ORDINARY = GLUE | MOOD_WORDS | share.EVERYDAY | share.MORE | share.CODING  # nothing else is shown unless the person allows it
 
 
 def merge(exports):
@@ -53,8 +55,8 @@ def streak(days):
     return {"days": best[0], "from": best[1], "to": best[2]}
 
 
-def signature_words(sessions, top=60, min_prompts=5):
-    """Words the person uses far more than their agents do in the same chats, plus a short list of glue words to skip."""
+def signature_words(sessions, min_prompts=5):
+    """Words the person uses far more than their agents do in the same chats. Many are names, so filter them before showing any."""
     mine, docs, theirs = Counter(), Counter(), Counter()
     for s in sessions:
         theirs.update(s["ai_words"])
@@ -70,7 +72,16 @@ def signature_words(sessions, top=60, min_prompts=5):
         if times >= 2:
             out.append({"word": w, "count": c, "prompts": docs[w], "times_more_than_ai": round(times, 1),
                         "score": round(math.log2(times) * math.sqrt(docs[w]), 1)})  # size for a word cloud
-    return sorted(out, key=lambda x: -x["score"])[:top]
+    return sorted(out, key=lambda x: -x["score"])
+
+
+def held_back(exports, show=(), exclude=()):
+    """What build() leaves out: private repo and folder names, and favourite words that could be a name."""
+    sessions, github = merge(exports)
+    names = share.private_names(sessions, github)
+    ok = share.may_show(ORDINARY, names, show, exclude)
+    shown = {x.lower() for x in show}
+    return {"names": sorted(n for n in names if n.lower() not in shown), "words": [w["word"] for w in signature_words(sessions) if not ok(w["word"])]}
 
 
 def repo_facts(r, year):
@@ -152,8 +163,9 @@ def habits(r, words):
     return out
 
 
-def build(exports, today=None):
-    """`exports` may include one with a "web" part: chats from the ChatGPT, Gemini and Claude websites."""
+def build(exports, today=None, show=(), exclude=()):
+    """`exports` may include one with a "web" part: chats from the ChatGPT, Gemini and Claude websites.
+    `show` lists the words the person allowed on their cards even though they could be names."""
     year = exports[0]["year"]
     web = next((e["web"] for e in exports if e.get("web")), None)
     web_names = set(web["sites"]) if web else set()
@@ -225,7 +237,8 @@ def build(exports, today=None):
     commit_days = Counter(t.date() for t, *_ in commits)
     night = [p for p in prompts if p[0].hour in NIGHT]
     latest = max(night, key=lambda p: (p[0].hour, p[0].minute), default=None)
-    phrases = Counter(ph for _, _, ph, _ in prompts if ph)
+    ok = share.may_show(ORDINARY, share.private_names(sessions, github), show, exclude)
+    phrases = Counter(ph for _, _, ph, _ in prompts if ph and ok(ph))
     words, uses = Counter(), Counter()
     for s in sessions:
         for w, (n, d) in s["words"].items():
@@ -261,7 +274,7 @@ def build(exports, today=None):
                                                "project": label(latest[3]["project"])},
                    "busiest_prompt_day": best(by_day), "busiest_commit_day": best(commit_days),
                    "streak": streak(set(by_day) | set(commit_days))},
-        "vocabulary": {"signature_words": signature_words(sessions),
+        "vocabulary": {"signature_words": [w for w in signature_words(sessions) if ok(w["word"])][:60],
                        "favourite_prompts": [{"prompt": p, "count": n} for p, n in phrases.most_common(15) if n > 1],
                        "moods": moods,
                        "manners": {"polite_words": moods["polite"]["total"], "swear_words": moods["swearing"]["total"],

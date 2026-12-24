@@ -1,7 +1,7 @@
 """Checks the part an agent writes (story.json), so it can name and roast but never invent a number."""
 import re
 
-from . import looks
+from . import looks, share, stats
 
 NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
@@ -18,8 +18,8 @@ def _walk(v):
         yield v
 
 
-def check(story, facts, banned=()):
-    """A list of problems; empty means the story is fine."""
+def check(story, facts, banned=(), held=None):
+    """A list of problems; empty means the story is fine. `held` is what stats.held_back() kept off the cards."""
     known, story = set(), dict(story)
     want, zodiac = story.pop("look", None), story.pop("zodiac", None)
     for v in _walk({k: x for k, x in facts.items() if k != "notes"}):
@@ -36,6 +36,8 @@ def check(story, facts, banned=()):
         if key not in story:
             bad.append(f'missing "{key}"')
     months = story.get("months") or {}
+    held = held or {}
+    names = sorted({x.lower() for x in held.get("names", []) + held.get("words", [])} - stats.ORDINARY)  # a folder called "app" is no secret
     for m in facts["months"]:
         if not (months.get(m) or {}).get("title"):
             bad.append(f"{m} has no title")
@@ -48,4 +50,6 @@ def check(story, facts, banned=()):
         for b in banned:
             if b.lower() in str(v).lower():
                 bad.append(f'mentions an excluded name: "{b}"')
+        for x in share.mentions(str(v), names):
+            bad.append(f'mentions "{x}", which is private or could be a name. Reword it, or ask them and add it to "show" in config.json')
     return bad

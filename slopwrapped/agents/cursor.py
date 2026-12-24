@@ -9,7 +9,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-from ..model import Session
+from ..model import Session, why
 
 NAME = "Cursor"
 PLACES = ("AppData/Roaming", "Library/Application Support", ".config")  # Windows, Mac, Linux
@@ -79,7 +79,7 @@ def collect(ctx, home):
         try:
             got, robots = _read(ctx, path)
         except Exception as e:
-            notes.append(f"Cursor chats could not be read: {e}")
+            notes.append(f"Cursor chats could not be read: {why(e)}")
             continue
         sessions += got
         if robots:

@@ -12,7 +12,7 @@ import zipfile
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
-from . import stats
+from . import share, stats
 from .model import Session, first_prompts, parse_time
 from . import text as T
 
@@ -21,10 +21,7 @@ NAMES = (CHATGPT, GEMINI, CLAUDE)
 CHATTY = 600             # longer prompts are often pasted emails or essays: counted, but not used for words or jokes
 SCHEDULED_DAYS = 5       # the same prompt at the same time of day on this many days was sent by a timer
 TWICE = timedelta(hours=2)
-SAFE = stats.GLUE | {w for ws in stats.MOODS.values() for w in ws.split()} | set("""ok okay yes yep nope nah hmm wait actually
-basically honestly literally kinda gonna wanna tho thru somehow stuff bit little oh hey hello hi again continue keep explain
-simple simpler short shorter longer better fix help wonder feel seem gotta ah ugh omg fr ngl tbh sir mate pretty quite real
-super hãy thôi nha nhé vậy ừ""".split())
+SAFE = stats.GLUE | stats.MOOD_WORDS | share.EVERYDAY
 ZONES = {"UTC": 0, "GMT": 0, "BST": 1, "CET": 1, "CEST": 2, "EET": 2, "EEST": 3, "IST": 5.5, "SGT": 8, "AWST": 8, "JST": 9, "KST": 9,
          "AEST": 10, "ACST": 9.5, "AEDT": 11, "ACDT": 10.5, "NZST": 12, "NZDT": 13, "EST": -5, "EDT": -4, "CST": -6, "CDT": -5,
          "MST": -7, "MDT": -6, "PST": -8, "PDT": -7}

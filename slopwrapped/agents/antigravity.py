@@ -8,7 +8,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-from ..model import Session
+from ..model import Session, why
 
 NAME = "Antigravity"
 USER_STEP = 14
@@ -86,7 +86,7 @@ def _read(ctx, path):
 
 
 def collect(ctx, home):
-    sessions, notes, failed, why, seen = [], [], 0, "", set()
+    sessions, notes, failed, reason, seen = [], [], 0, "", set()
     root = os.path.join(home, ".gemini", "antigravity*", "conversations")
     for path in sorted(glob.glob(os.path.join(root, "*.db"))):
         if os.path.basename(path) in seen:  # the app and the IDE can both hold the same chat
@@ -95,10 +95,10 @@ def collect(ctx, home):
         try:
             sessions.append(_read(ctx, path))
         except Exception as e:
-            failed, why = failed + 1, str(e)
+            failed, reason = failed + 1, why(e)
     locked = len(glob.glob(os.path.join(root, "*.pb")))
     if locked:
         notes.append(f"{locked} older Antigravity chats are encrypted and could not be read")
     if failed:
-        notes.append(f"{failed} Antigravity chats could not be read: {why}")
+        notes.append(f"{failed} Antigravity chats could not be read: {reason}")
     return sessions, notes

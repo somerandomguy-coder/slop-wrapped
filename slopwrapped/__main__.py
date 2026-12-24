@@ -9,7 +9,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 from . import agents, cards, github, looks, stats, story, sync, web
-from .model import Context, first_prompts
+from .model import Context, first_prompts, why
 
 
 def load(path, default=None):
@@ -50,7 +50,7 @@ def collect(a, cfg):
         try:
             found, n = mod.collect(ctx, a.home)
         except Exception as e:  # an agent changing its format must not break the others
-            found, n = [], [f"{mod.NAME} could not be read: {e}"]
+            found, n = [], [f"{mod.NAME} could not be read: {why(e)}"]
         kept = [s for s in found if not ctx.excluded(s.cwd) and (s.prompts or s.tokens)]
         sessions += kept
         first.update(first_prompts(s for s in found if not ctx.excluded(s.cwd)))
@@ -64,7 +64,7 @@ def collect(a, cfg):
             notes += n
             print(f"GitHub       {sum(len(r['commits']) for r in gh['repos']):6} commits in {len(gh['repos'])} repos")
         except (RuntimeError, OSError) as e:
-            notes.append(f"GitHub could not be read: {e}")
+            notes.append(f"GitHub could not be read: {why(e)}")
     path = export_path(a)
     save(path, {"schema": 1, "year": a.year, "machine": machine_name(a), "generated": datetime.now(timezone.utc).isoformat(),
                 "sessions": [s.export() for s in sessions], "first_prompt": first, "github": gh, "notes": notes})
@@ -87,11 +87,16 @@ def build(a, cfg, exports=None, out=None):
     exports, path = exports or coding_exports(a, cfg), os.path.join(out or a.out, "facts.json")
     if not exports:
         sys.exit("No exports found. Run: python -m slopwrapped")
-    facts = stats.build(exports)
+    mine = {"show": cfg.get("show", []), "exclude": cfg.get("exclude", [])}
+    facts, held = stats.build(exports, **mine), stats.held_back(exports, **mine)
     save(path, facts, indent=1)
+    save(os.path.join(os.path.dirname(path), "held-back.json"), held, indent=1)
     t = facts["totals"]
     print(f"{str(facts['computers']) + ' computer(s)' if facts['computers'] else 'Websites'} -> {path}: {t['prompts']:,} prompts, {t['commits']:,} commits, "
           f"{t['tokens']['total']:,} tokens" + (f", slop score {facts['slop']['score_percent']}%" if t["commits"] else ""))
+    if held["words"]:
+        print("held back, because they could be names:", ", ".join(held["words"][:30]))
+        print('To let one onto the cards, add it to "show" in config.json and run: python -m slopwrapped facts')
     if not t["prompts"]:
         print("hint: no coding-agent chats found here. If you use the ChatGPT, Gemini or Claude websites, see the README")
 
@@ -118,7 +123,7 @@ def run(a, cfg):
             s.write(os.path.basename(path), f.read())
         print("Sync         shared this computer")
     build(a, cfg)
-    if not s:
+    if not s and not a.no_github:
         try:
             if sync.Sync().exists():
                 print("hint: you sync other computers already. Add --sync to include them here.")
@@ -175,7 +180,7 @@ def check(a, cfg):
     facts, st = load(os.path.join(a.out, "facts.json")), load(os.path.join(a.out, "story.json"))
     if not facts or not st:
         sys.exit("Needs both facts.json and story.json in " + a.out)
-    bad = story.check(st, facts, cfg.get("exclude", []))
+    bad = story.check(st, facts, cfg.get("exclude", []), load(os.path.join(a.out, "held-back.json")))
     print("\n".join(bad) or "ok")
     sys.exit(1 if bad else 0)
 

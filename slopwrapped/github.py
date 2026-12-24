@@ -77,7 +77,7 @@ def collect(ctx, gql=_gql):
                     break
                 cursor = h["pageInfo"]["endCursor"]
             else:
-                notes.append(f"{name}: only the newest {MAX_PAGES * 100} commits were read")
+                notes.append(f"{'a private repo' if r['isPrivate'] else name}: only the newest {MAX_PAGES * 100} commits were read")
         except RuntimeError:
             failed += 1
             continue

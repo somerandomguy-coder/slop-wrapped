@@ -1,5 +1,6 @@
 """The one shape every agent adapter produces."""
 import hashlib
+import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime
 
@@ -12,6 +13,13 @@ def parse_time(v):
     if isinstance(v, (int, float)):
         return datetime.fromtimestamp(v / 1000 if v > 1e11 else v).astimezone()
     return datetime.fromisoformat(v.replace("Z", "+00:00")).astimezone()
+
+
+def why(e):
+    """Why something failed, without the file path or command Python adds: notes are kept in the exports and the facts."""
+    if isinstance(e, OSError):
+        return e.strerror or type(e).__name__
+    return str(e) if isinstance(e, (RuntimeError, sqlite3.Error)) else type(e).__name__
 
 
 class Context:

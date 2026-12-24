@@ -6,11 +6,16 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stdout
 from datetime import date, datetime, timezone
+from functools import partial
+from io import StringIO
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "video")]
 import tune
+from slopwrapped import __main__ as cli
 from slopwrapped import cards, github, looks, memes, slang, stats, story, sync, text, web
 from slopwrapped.agents import antigravity, claude, codex, cursor, grok
 from slopwrapped.model import Context, Session, first_prompts
@@ -433,11 +438,108 @@ class Sync(Base):
 
 class Cards(unittest.TestCase):
     def test_data_cannot_break_out_of_the_page(self):
-        html = cards.render({"year": 2026, "x": "</script><b>"}, {})
+        html = cards.render({"year": 2026}, {"slop_line": "</script><b>"})
+        self.assertIn("\\u003c/script>\\u003cb>", html)
         self.assertNotIn("/*LOOKS*/", html)
         self.assertNotIn("</script><b>", html)
         self.assertNotIn("__DATA__", html)
 
+
+class Sharing(Base):
+    """A made-up person whose private names are everywhere the tool looks. None may reach the page they send to friends."""
+    PRIVATE = ("priya", "zephyrbank", "acme", "moonbase", "jdoe")  # a colleague, a client, a private repo, a folder, the user name
+
+    def setUp(self):
+        super().setUp()
+        self.out, self.config = os.path.join(self.home, "out"), os.path.join(self.home, "config.json")
+        for k in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "GROK_HOME"):  # or the tests would read this computer's real history
+            p = mock.patch.dict(os.environ); p.start(); self.addCleanup(p.stop)
+            os.environ.pop(k, None)
+        rows, typed = [], ["bro ask priya about zephyrbank", "email priya", "fix acme billing", "bro push it", "pls fix it", "idk just ship it", "wtf bro",
+                           "ngl moonbase is sus"]
+        for i in range(8):
+            for j, t in enumerate(typed):
+                row = {"sessionId": f"s{i}", "timestamp": f"2026-0{1 + i % 6}-1{j}T12:00:00Z", "cwd": "C:\\Users\\jdoe\\moonbase"}
+                rows += [{**row, "type": "user", "uuid": f"u{i}{j}", "origin": {"kind": "human"}, "message": {"content": t}},
+                         {**row, "type": "assistant", "uuid": f"a{i}{j}", "message": {"content": [{"type": "text", "text": "The file is done and tested."}]}}]
+        self.write(".claude/projects/a/1.jsonl", rows)
+        self.locked = self.write(".codex/sessions/jdoe.jsonl.zst", [])
+
+    def gql(self, q, **kw):
+        repo = lambda n, private: {"name": n, "nameWithOwner": "jdoe/" + n, "isPrivate": private, "isEmpty": False, "primaryLanguage": {"name": "Go"},
+                                   "createdAt": "2026-01-02T00:00:00Z", "pushedAt": "2026-01-03T00:00:00Z"}
+        if q == github.REPOS:
+            return {"viewer": {"login": "jdoe", "repositories": {"pageInfo": {"hasNextPage": False}, "nodes": [repo("toy", False), repo("acme-billing", True)]}}}
+        commit = {"message": "x", "additions": 9, "deletions": 0, "committedDate": "2026-01-02T12:00:00Z", "parents": {"totalCount": 1}, "author": {"user": {"login": "jdoe"}}}
+        more = {"hasNextPage": kw["n"] == "acme-billing", "endCursor": "x"}  # so long that the tool stops early and says so
+        return {"repository": {"defaultBranchRef": {"target": {"history": {"pageInfo": more, "nodes": [commit]}}}}}
+
+    def cli(self, *args):
+        said = StringIO()
+        argv = ["slopwrapped", *args, "--home", self.home, "--out", self.out, "--config", self.config, "--year", "2026", "--machine", "test"]
+        with mock.patch.object(sys, "argv", argv), redirect_stdout(said), \
+                mock.patch.object(github, "collect", partial(github.collect, gql=self.gql)), \
+                mock.patch.object(codex, "open_zst", side_effect=PermissionError(13, "Permission denied", self.locked)):
+            try:
+                cli.main()
+            except SystemExit as e:
+                if e.code not in (0, 1):
+                    raise
+        return said.getvalue()
+
+    def read(self, name):
+        with open(os.path.join(self.out, name), encoding="utf-8") as f:
+            return f.read()
+
+    def make(self, **config):
+        self.write("config.json", [config])
+        for step in ("collect", "facts", "cards"):
+            said = self.cli(step)
+            if step == "facts":
+                self.said = said
+        return json.loads(self.read("facts.json")), self.read("wrapped.html")
+
+    def test_no_private_name_or_path_reaches_the_cards(self):
+        facts, page = self.make()
+        self.assertEqual(facts["totals"]["prompts"], 64)
+        self.assertTrue(any("Codex files could not be read" in n for n in facts["notes"]), facts["notes"])
+        self.assertTrue(any("only the newest" in n for n in facts["notes"]), facts["notes"])
+        for name in self.PRIVATE:
+            self.assertNotIn(name, page.lower())
+            self.assertNotIn(name, json.dumps(facts).lower())
+        self.assertIn("bro", [w["word"] for w in facts["vocabulary"]["signature_words"]])
+        self.assertIn('"toy"', page)  # a public repo may be on the graveyard card
+
+    def test_the_page_holds_only_what_the_cards_draw(self):
+        facts, page = self.make()
+        data = json.loads(page.split('type="application/json">')[1].split("</script>")[0])
+        for key in ("notes", "repos", "models", "looks"):
+            self.assertIn(key, facts)
+            self.assertNotIn(key, data["facts"])
+        self.assertGreater(len(facts["vocabulary"]["favourite_prompts"]), 1)
+        self.assertEqual(len(data["facts"]["vocabulary"]["favourite_prompts"]), 1)
+
+    def test_held_back_words_need_a_yes(self):
+        self.make()
+        self.assertIn("priya", self.said)
+        facts, page = self.make(show=["Priya"])
+        self.assertIn('"priya"', page)
+        self.assertNotIn("zephyrbank", page)
+        self.assertNotIn("priya", self.make(show=["Priya"], exclude=["priya"])[1])  # leaving out wins
+
+    def test_the_story_cannot_name_them_either(self):
+        facts, _ = self.make()
+        good = {"archetype": {"name": "The Bro"}, "months": {m: {"title": "Quiet"} for m in facts["months"]}, "roasts": ["You said push it to an app."]}
+        self.write("out/story.json", [good])
+        self.assertEqual(self.cli("check").strip(), "ok")
+        self.write("out/story.json", [{**good, "roasts": ["Priya fixed Acme Billing on the moonbase."]}])
+        said = self.cli("check")
+        for name in ("priya", "acme-billing", "moonbase"):
+            self.assertIn(f'mentions "{name}"', said)
+
+    def test_no_github_means_no_github(self):
+        with mock.patch.object(sync, "Sync", side_effect=AssertionError("GitHub was asked")):
+            self.cli("run", "--no-github")
 
 
 class Tune(unittest.TestCase):

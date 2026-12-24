@@ -5,7 +5,7 @@ import os
 import shutil
 import subprocess
 
-from ..model import Session
+from ..model import Session, why
 
 NAME = "Codex"
 IDE_MARK = "## My request for Codex:"
@@ -39,7 +39,7 @@ def _typed(t):
 
 def collect(ctx, home):
     base = os.environ.get("CODEX_HOME") or os.path.join(home, ".codex")
-    sessions, notes, failed, why, robots = [], [], 0, "", 0
+    sessions, notes, failed, reason, robots = [], [], 0, "", 0
     files = [os.path.join(r, f) for d in ("sessions", "archived_sessions") for r, _, fs in os.walk(os.path.join(base, d))
              for f in fs if f.endswith((".jsonl", ".jsonl.zst"))]
     for path in sorted(files):
@@ -75,7 +75,7 @@ def collect(ctx, home):
                         cached = u.get("cached_input_tokens") or 0
                         s.add_tokens(when, model, max(0, (u.get("input_tokens") or 0) - cached), cached, u.get("output_tokens") or 0)
         except Exception as e:  # one broken file must not stop the rest
-            failed, why = failed + 1, str(e)
+            failed, reason = failed + 1, why(e)
             continue
         if robot:
             robots += 1
@@ -88,5 +88,5 @@ def collect(ctx, home):
     if robots:
         notes.append(f"{robots} Codex sessions were started by Codex itself (reviews, sub-agents): tokens counted, prompts not")
     if failed:
-        notes.append(f"{failed} Codex files could not be read: {why}")
+        notes.append(f"{failed} Codex files could not be read: {reason}")
     return sessions, notes
